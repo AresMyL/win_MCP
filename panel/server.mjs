@@ -26,6 +26,9 @@
 import http from "node:http";
 import { tokenStats, executionSummary, localRecords } from "./monitor.mjs";
 import { checkUpstream } from "./updates.mjs";
+import { fork } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { preview, readStatus, saveStatus, supervised, updateDir, UpgradeError } from "./upgrade.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1423,7 +1426,55 @@ function jsonContentType(req) {
 }
 
 let pendingUpdateCheck;
+let upgradePlan, planning = false;
+async function handleUpgrade(req, res, pathname) {
+  const reply = (status, body) => { sendJson(res, status, body); return true; };
+  if (pathname === "/api/updates/status" && req.method === "GET") {
+    return reply(200, {ok:true, job:readStatus(ROOT)});
+  }
+  if (req.method !== "POST" || !["/api/updates/preview","/api/updates/apply"].includes(pathname)) return false;
+  if (!supervised(ROOT, process.ppid)) return reply(409, {ok:false,error:"请通过 WinMCP 守护进程启动面板后更新。"});
+  if (planning || readStatus(ROOT)?.running) return reply(409, {ok:false,error:"更新任务正在运行。"});
+  try {
+    if (pathname.endsWith("/preview")) {
+      planning = true;
+      upgradePlan = null;
+      const plan = await preview(ROOT);
+      upgradePlan = {...plan,id:randomUUID(),expires:Date.now()+600000};
+      return reply(200,{ok:true,plan:upgradePlan});
+    }
+    const body = await readJsonBody(req,1024);
+    if (!upgradePlan || upgradePlan.id !== body?.id || body?.confirmed !== true || Date.now() >= upgradePlan.expires) {
+      return reply(409,{ok:false,error:"请先查看最新变更并确认更新。"});
+    }
+    const plan = upgradePlan;
+    upgradePlan = null;
+    const ports = [MCP_PORT];
+    if (fs.existsSync(AS_ENV_FILE)) ports.push(AUTH_PORT);
+    if (fs.existsSync(BRIDGE_ENV_FILE)) ports.push(BRIDGE_PORT);
+    if (fs.existsSync(path.join(ROOT,"browser-bridge/server/bridge-server.mjs"))) ports.push(BROWSER_BRIDGE_PORT);
+    fs.mkdirSync(updateDir(ROOT),{recursive:true});
+    const worker = fork(path.join(HERE,"upgrade-worker.mjs"),[],{
+      cwd:ROOT,windowsHide:true,detached:true,stdio:["ignore","ignore","ignore","ipc"],execArgv:[]
+    });
+    const job={id:plan.id,local:plan.local,target:plan.target,pid:worker.pid,running:true,phase:"prepare",message:"正在准备更新"};
+    worker.once("error",()=>saveStatus(ROOT,{...job,running:false,phase:"failed",message:"无法启动更新进程。"}));
+    worker.on("message",msg=>{
+      if(msg?.restart===plan.id && readStatus(ROOT)?.phase==="panel" && supervised(ROOT,process.ppid)) process.exit(0);
+    });
+    saveStatus(ROOT,job);
+    worker.send({plan,ports,daemon:process.ppid,panel:process.pid,port:PORT});
+    return reply(202,{ok:true,job});
+  } catch (err) {
+    return reply(409,{ok:false,error:err instanceof UpgradeError ? err.message : "无法准备更新，请检查网络、Git 和本地文件状态。"});
+  } finally { if(pathname.endsWith("/preview")) planning=false; }
+}
 async function handleApi(req, res, pathname) {
+  if (pathname.startsWith("/api/updates/") && pathname !== "/api/updates/check") return handleUpgrade(req,res,pathname);
+  if (req.method==="POST" && readStatus(ROOT)?.running) {
+    sendJson(res,409,{ok:false,error:"正在更新，暂时无法修改配置或重启。"});
+    return true;
+  }
   if (pathname === "/api/updates/check" && req.method === "POST") {
     pendingUpdateCheck ??= checkUpstream(ROOT).finally(() => { pendingUpdateCheck = null; });
     const result = await pendingUpdateCheck;
@@ -2179,7 +2230,7 @@ const server = http.createServer(async (req, res) => {
     // Liveness lives outside /api on purpose: the supervisor polls /health on
     // every child it manages, so it must not sit behind the API prefix.
     if (url.pathname === "/health") {
-      sendJson(res, 200, { ok: true, service: "winmcp-panel", status: "ok" });
+      sendJson(res, 200, { ok: true, service: "winmcp-panel", status: "ok", pid:process.pid });
       return;
     }
     // Origin is checked on EVERY /api request, not just writes. A cross-origin

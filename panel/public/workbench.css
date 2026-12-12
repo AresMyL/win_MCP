@@ -217,3 +217,13 @@
   #check-updates:disabled .glyph{animation:check-spin 1s linear infinite}
   @keyframes check-spin{to{transform:rotate(360deg)}}
 }
+#upgrade-confirm{width:min(510px,94vw);border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);color:var(--text);padding:22px}
+#upgrade-confirm::backdrop{background:#0009}
+#upgrade-confirm h2{margin:0}
+#upgrade-confirm p,#upgrade-commits{color:var(--sec);line-height:1.7;overflow-wrap:anywhere}
+#upgrade-commits{max-height:32vh;overflow:auto;padding:12px 12px 12px 28px;background:var(--surface-2);border-radius:5px}
+#upgrade-confirm>div{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+#update-job{display:grid;gap:9px;justify-items:start;margin:0 0 22px;overflow-wrap:anywhere}
+#update-job progress{width:100%;height:7px;accent-color:var(--blue)}
+#upgrade-apply:disabled{opacity:.6}
+#upgrade-summary{white-space:pre-line}

@@ -9,7 +9,7 @@ const ref = "refs/heads/main";
 const options = { windowsHide: true, timeout: 12000, maxBuffer: 65536 };
 
 // Honor enabled loopback proxies on Windows without changing Git's configuration.
-async function systemProxy() {
+export async function systemProxy() {
   if (process.platform !== "win32" || process.env.HTTPS_PROXY || process.env.ALL_PROXY) return [];
   const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
   const query = async name => (await run("reg.exe", ["query", key, "/v", name], options)).stdout;
@@ -57,8 +57,17 @@ export async function checkUpstream(root) {
     return { ok: false, error: err.code === "ENOENT" ? "未找到 Git，请安装 Git 后重试。" : "无法读取 GitHub 上游分支，请检查网络或代理后重试。" };
   }
   const result = { ok: true, local: local?.slice(0, 8) ?? null, upstream: upstream.slice(0, 8),
+    localCommit: local ?? null, upstreamCommit: upstream,
     checkedAt: new Date().toISOString() };
   if (!local) return { ...result, state: "archive" };
   try { return { ...result, ...await compareHeads(git, local, upstream) }; }
   catch { return { ...result, state: "incomplete" }; }
+}
+
+export async function fetchOfficial(git) {
+  const proxy = await systemProxy();
+  const fetchMain = (...cfg) => git(...cfg, "-c", "credential.helper=", "fetch",
+    "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", repo, ref);
+  try { await fetchMain(...proxy); }
+  catch (err) { if (!proxy.length) throw err; await fetchMain(); }
 }

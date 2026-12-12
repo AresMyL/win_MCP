@@ -169,6 +169,7 @@ const dashboard = (() => {
     renderDetails();
     if(tab==="logs") drawWave();
     if(tab==="tools") toolLibrary.open();
+    if(tab==="cfg") upgradePanel.resume();
     if(tab==="guide") course.show();
     if(tab==="clients" && ui.lastState) renderGeminiAccounts(ui.lastState);
     if(tab==="browser" && ui.lastState) renderBrowserBridge(ui.lastState);
@@ -186,6 +187,7 @@ const dashboard = (() => {
     const btn = el("check-updates");
     const [status, meta] = el("update-status").children;
     btn.disabled = true;
+    el("preview-update").hidden = true;
     btn.lastElementChild.textContent = "检查中…";
     status.className = "";
     status.textContent = "正在查询 GitHub…";
@@ -212,6 +214,7 @@ const dashboard = (() => {
       };
       status.className = data.state === "current" ? "ok" : data.state === "ahead" ? "" : "warn";
       status.textContent = messages[data.state] || "无法比较提交";
+      el("preview-update").hidden = !["behind","unseen"].includes(data.state);
       meta.textContent = "本地 " + (data.local || "未知") + " · 上游 " + data.upstream + " · " + clock(data.checkedAt);
     } catch {
       status.className = "warn";
@@ -222,6 +225,7 @@ const dashboard = (() => {
     }
   }
   function init() {
+    upgradePanel.init();
     el("check-updates").onclick = checkUpdates;
     el("routes").innerHTML=Object.entries(routes).map(([id,[label,symbol]])=>
       `${["tools","caps"].includes(id)?"<hr>":""}<button data-route="${id}">${icon(symbol)}${label}</button>`).join("");

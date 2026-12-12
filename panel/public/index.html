@@ -285,7 +285,20 @@
           </div>
           <div id="update-status" role="status"><span>尚未检查</span><small></small></div>
           <button type="button" id="check-updates" class="btn-sm"><span data-icon="refresh-cw"></span><span>检查更新</span></button>
+          <button type="button" id="preview-update" class="primary-action" hidden>查看更新</button>
         </section>
+        <section id="update-job" hidden role="status">
+          <strong></strong><progress max="7"></progress><small></small>
+          <button class="btn-sm" type="button" hidden>重新加载面板</button>
+        </section>
+        <dialog id="upgrade-confirm" aria-labelledby="upgrade-title">
+          <h2 id="upgrade-title">更新并重启 WinMCP</h2>
+          <p id="upgrade-summary"></p>
+          <ol id="upgrade-commits"></ol>
+          <p>将安装依赖并构建新版，保留本地配置和旧版本。重启会中断正在执行的工具和浏览器连接，请先结束重要任务。</p>
+          <div><button class="btn-sm" type="button" id="upgrade-cancel">取消</button>
+          <button class="primary-action" type="button" id="upgrade-apply">确认更新并重启</button></div>
+        </dialog>
         <!-- 权限档位：六个底层开关相互覆盖，直接列出来没人能读懂，所以先给档位 -->
         <div class="card" id="perm-card">
           <div class="card-head">
@@ -397,6 +410,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/tools.js"></script>
     <script src="/course.js"></script>
+    <script src="/upgrade.js"></script>
     <script src="/dashboard.js"></script>
     <script src="/app.js"></script>
   </body>
