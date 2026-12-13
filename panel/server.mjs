@@ -698,7 +698,6 @@ function callLocalAdmin(method, pathname, body) {
   });
 }
 
-/** Which paired clients exist, read from the registry file (digests only). */
 function parseEnvOwnerIds(env) {
   return new Set(
     `${env?.OWNER_CLIENT_ID ?? ""},${env?.OWNER_CLIENT_IDS ?? ""}`
@@ -708,8 +707,8 @@ function parseEnvOwnerIds(env) {
   );
 }
 
-function readPairedClients(env) {
-  const envOwners = parseEnvOwnerIds(env);
+/** Which paired clients exist, read from the registry file (digests only). */
+function readPairedClients(envOwners) {
   const file = path.join(approvalDataDir(), "clients.json");
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -1088,13 +1087,7 @@ function validateGeminiAccount(entry) {
 // cannot disagree with reality by more than a restart.
 // ---------------------------------------------------------------------------
 
-function buildCapabilities(env) {
-  const owners = new Set(
-    `${env.OWNER_CLIENT_ID ?? ""},${env.OWNER_CLIENT_IDS ?? ""}`
-      .split(",")
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean),
-  );
+function buildCapabilities(env, hasOwnerGrant) {
   const trusted = new Set(
     (env.TRUSTED_COMMAND_CLIENTS ?? "")
       .split(",")
@@ -1168,14 +1161,15 @@ function buildCapabilities(env) {
     blocked: null,
   });
 
-  const ownerOn = owners.size > 0;
+  const ownerOn = hasOwnerGrant && Boolean(env.OWNER_USER_ID?.trim());
+  const missingIdentity = hasOwnerGrant && !ownerOn ? "已配置机主客户端，请先设置 OWNER_USER_ID。" : null;
   items.push({
     key: "build",
     title: "构建、调试和本地服务",
     on: ownerOn,
     can: "管理本地项目，触发构建和自动化测试（Windows 桌面、Android、Java、Python、Node.js），启停本地测试服务，查看后台任务日志。",
     limits: ownerOn ? ["这类高权限操作只对机主客户端开放"] : [],
-    blocked: ownerOn ? null : "还没绑定机主客户端，普通客户端即使连上也调不动这些功能。",
+    blocked: ownerOn ? null : missingIdentity ?? "还没绑定机主客户端，普通客户端即使连上也调不动这些功能。",
   });
 
   items.push({
@@ -1184,7 +1178,7 @@ function buildCapabilities(env) {
     on: ownerOn,
     can: "检查并调整本机开发工具链、传输安装包等大文件、查看和吊销其他已接入的 AI 客户端。",
     limits: ownerOn ? ["只对机主客户端开放"] : [],
-    blocked: ownerOn ? null : "尚未绑定机主客户端。",
+    blocked: ownerOn ? null : missingIdentity ?? "尚未绑定机主客户端。",
   });
 
   return {
@@ -1193,6 +1187,7 @@ function buildCapabilities(env) {
       directories: allDirs.length,
       commandApproval: ownerDirect ? "机主免审" : "需确认",
       ownerBound: ownerOn,
+      ownerIdentityMissing: Boolean(missingIdentity),
       exemptCommands: allowlist.length,
     },
     items,
@@ -1522,6 +1517,9 @@ async function handleApi(req, res, pathname) {
       probe(TUNNEL_METRICS_PORT, "/ready"),
       probeBrowserBridge(),
     ]);
+    const envOwners = parseEnvOwnerIds(values);
+    const clients = readPairedClients(envOwners);
+    const hasOwnerGrant = envOwners.size > 0 || clients.some((client) => client.isOwner);
     sendJson(res, 200, {
       ok: true,
       envFile: ENV_FILE,
@@ -1556,9 +1554,9 @@ async function handleApi(req, res, pathname) {
         authorizeEvents: readAuthorizeEvents(16),
         daemonLogs: readDaemonLogs(28),
       },
-      clients: readPairedClients(values),
+      clients,
       restartPending: fs.existsSync(path.join(ROOT, "logs", "panel-reload.request")),
-      capabilities: buildCapabilities(values),
+      capabilities: buildCapabilities(values, hasOwnerGrant),
       permissions: {
         levels: PERMISSION_LEVELS.map(({ id, label, desc }) => ({ id, label, desc })),
         active: detectPermissionLevel(values),

@@ -1142,7 +1142,7 @@ function renderCapabilities(data) {
   const s = caps.summary;
   el("cap-summary").innerHTML = `
     <span class="pill-tag ok">${s.directories} 个可访问目录</span>
-    <span class="pill-tag ${s.ownerBound ? "ok" : "warn"}">${s.ownerBound ? "机主已绑定" : "未绑定机主"}</span>
+    <span class="pill-tag ${s.ownerBound ? "ok" : "warn"}">${s.ownerBound ? "机主已绑定" : s.ownerIdentityMissing ? "机主身份未配置" : "未绑定机主"}</span>
     <span class="pill-tag ok">命令${escapeHtml(s.commandApproval)}</span>`;
 
   el("cap-grid").innerHTML = caps.items.map((item) => `
