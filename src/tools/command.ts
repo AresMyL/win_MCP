@@ -175,7 +175,7 @@ export async function executeCommand(
             ...snap,
             ...(snap.status === "running"
               ? {
-                  hint: "Command is still running. Call command_task(action='poll', taskId, stdoutCursor, stderrCursor, waitMs=20000) to wait for completion or incremental output.",
+                  hint: "Command is still running. Call command_task_status(action='poll', taskId, stdoutCursor, stderrCursor, waitMs=20000) to wait for completion or incremental output.",
                 }
               : {}),
           });
@@ -209,7 +209,7 @@ export function registerCommandTool(server: McpServer): void {
     "execute_command",
     {
       description: "Execute a local command inside an allowed working directory (including local CLIs such as codex, claude, agy, cargo, npm, or PowerShell when requested by the owner). " +
-        "For long-running commands (>15s), pass background=true (with optional initialWaitMs, default 15000) so it returns a taskId instead of timing out, then poll with command_task(action='poll', taskId, waitMs=20000). " +
+        "For long-running commands (>15s), pass background=true (with optional initialWaitMs, default 15000) so it returns a taskId instead of timing out, then poll with command_task_status(action='poll', taskId, waitMs=20000). " +
         "With soft approvals, before a destructive or irreversible command, re-read the live targets, " +
         "show the exact command and working directory to the user, and wait for a fresh reply in chat. " +
         "Use file_archive for recoverable local deletion. " +

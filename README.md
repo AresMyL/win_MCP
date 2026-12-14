@@ -34,7 +34,7 @@
 > | 方式 | 适合谁 | 要不要写代码 |
 > |---|---|---|
 > | **本地通道指挥台 (`http://127.0.0.1:3101/`)** | 所有 Windows 用户（首选） | 不用（可视化看 6 节点拓扑、动态拼装提示词/JSON、在线改 `.env`） |
-> | **Gemini 网页版（OAuth 2.1 + PKCE）** | 在 Gemini 网页关联本机工具（默认 `compact` 模式省 ~77% token，按需调用全部 47 项能力） | 不用（见 [oauth-prod/README.md](oauth-prod/README.md)） |
+> | **Gemini 网页版（OAuth 2.1 + PKCE）** | 在 Gemini 网页关联本机工具（默认 `compact` 模式按需调用全部 47 项能力） | 不用（见 [oauth-prod/README.md](oauth-prod/README.md)） |
 > | 飞书 Aily | 日常在飞书里对话 | 不用 |
 > | MCP 客户端（桌面：Claude Desktop / Cline / Cursor；**手机：豆包 App**） | 想用现成客户端操作本机 | 不用 |
 > | 纯 API 桥接（DeepSeek / OpenAI / 本地 Ollama…） | 只有 API key，客户端不支持 MCP | 不用（仓库自带） |
@@ -171,7 +171,7 @@ npm start
 Invoke-RestMethod http://127.0.0.1:3000/health
 ```
 
-正常时应返回 `status: ok`，带鉴权请求时还会报告当前暴露的工具数与模式（默认 `compact` 模式暴露 21 个入口工具并通过 `discover_tools` + `invoke_tool` 覆盖全部 47 项能力，`full` 模式直接暴露全部 47 个工具）。若你使用 Clash Fake-IP，对公网
+正常时应返回 `status: ok`，带鉴权请求时还会报告当前暴露的工具数与模式（默认 `compact` 模式提供 21 项入口，通过 `discover_tools` + `invoke_tool` 覆盖全部 47 项能力，`full` 模式直接暴露全部 47 个工具）。若你使用 Clash Fake-IP，对公网
 `/health` 的回访失败只说明反向探测受限；本地服务和连接器仍可正常工作。
 
 ### 5. 先选择公网传输
@@ -293,7 +293,7 @@ Gemini 网页版通过 `oauth-prod/` 下的独立授权服务（`127.0.0.1:3012`
 
 ## 能力概览：47 个工具（默认 `compact` 精简模式）
 
-为降低每轮对话的上下文开销，推荐在 `.env` 中启用 `MCP_TOOL_PROFILE=compact`：直接暴露 19 个高频核心工具 + `discover_tools` / `invoke_tool`（共 21 个入口工具，Schema 体积减少约 77%），其余 28 个专项工具按需动态发现并沿用同一套 Zod 校验、鉴权与审批链路；如需全量直出可切换为 `MCP_TOOL_PROFILE=full`。本机 CLI（如 `codex`、`claude`、`agy`）可在 `config/local-clis.json` 中自定义登记，`browser_control` 截图会额外返回 5 分钟有效期的签名 `previewUrl`。
+为降低每轮对话的上下文开销，推荐在 `.env` 中启用 `MCP_TOOL_PROFILE=compact`：直接暴露 19 个高频核心工具 + `discover_tools` / `invoke_tool`（共 21 项入口），其余 28 个专项工具按需动态发现并沿用同一套 Zod 校验、鉴权与审批链路；如需全量直出可切换为 `MCP_TOOL_PROFILE=full`。本机 CLI（如 `codex`、`claude`、`agy`）可在 `config/local-clis.json` 中自定义登记，`browser_control` 截图会额外返回 5 分钟有效期的签名 `previewUrl`。
 
 工具清单由服务在 `tools/list` 中实际返回；Aily 的文字总结可能合并或漏列工具，
 应以该响应和 `/health` 为准。
@@ -303,7 +303,7 @@ Gemini 网页版通过 `oauth-prod/` 下的独立授权服务（`127.0.0.1:3012`
 | 连通与授权 | `ping`、`auth`、`list_allowed_directories` |
 | 客户端管理 | `manage_clients`（owner 专用：签发配对码、列出已配对客户端、按 id 或 label 单独吊销） |
 | 文件与目录 | `read_file`、`write_file`、`edit_file`、`create_directory`、`list_directory`、`move_file`、`search_files`、`search_content`、`get_file_info`、`compare_files`、`apply_patch` |
-| 命令与 Git | `execute_command`（支持 `background=true` 异步后台执行）、`command_task`（短长轮询探活、增量日志与进程树终止）、`git_status`、`git_diff` |
+| 命令与 Git | `execute_command`（支持 `background=true` 异步后台执行）、`command_task_status`（只读轮询、增量日志及任务列表）、`command_task`（停止任务，兼容原有轮询和列表查询）、`git_status`、`git_diff` |
 | 浏览器控制 | `browser_control`（仅 owner；通过 WinMCP Browser Bridge 9334 端口控制本机 Chrome 标签页、快照、点击、输入、截图等） |
 | 结构化 Git | `git_workflow`（固定 Git 工作流 action） |
 | 网络与任务 | `web_fetch`、`todo_write`、`todo_read`、`ask_user` |
@@ -409,7 +409,7 @@ OWNER_COMMAND_POLICY=direct
 
 ### Aily 的文字回答只列出一部分工具
 
-服务在 `full` 模式下共注册 47 个工具，在 `compact` 模式下直接暴露 21 个入口工具（含 `discover_tools` / `invoke_tool` 可按需调用其余 28 个专项工具）。Aily 可能因平台安全策略只把
+服务在 `full` 模式下共注册 47 个工具，在 `compact` 模式下提供 21 项入口（含 `discover_tools` / `invoke_tool` 可按需调用其余 28 个专项工具）。Aily 可能因平台安全策略只把
 其中一部分交给智能体；如果没有 `execute_command`，请使用 `node_development` 完成四个
 受限的 PNPM 操作；如果要验证 Python 脚本或 pytest，请使用 `python_development`，而不要
 要求智能体改用任意 Shell。

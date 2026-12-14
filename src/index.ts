@@ -149,6 +149,7 @@ const BASE_TOOL_NAMES = [
   "local_dev_server",
   "manage_clients",
   "command_task",
+  "command_task_status",
   "browser_control",
 ] as const;
 
@@ -162,14 +163,15 @@ const TOOL_NAMES = MANAGED_LAUNCH
 const SERVER_INSTRUCTIONS =
   "Local Windows dev MCP. Prefer dedicated tools over execute_command (list_directory/read_file/search_content for files; git_status/git_diff for Git; file_archive for recoverable deletes). " +
   "Do not bypass pending/denied approvals via shell. " +
-  "When the owner asks to run local CLIs/agents, use execute_command(background=true, initialWaitMs=15000) for long-running commands and poll with command_task(action='poll', waitMs=20000). " +
+  "When the owner asks to run local CLIs/agents, use execute_command(background=true, initialWaitMs=15000) for long-running commands and poll with command_task_status(action='poll', taskId, waitMs=20000). " +
+  "Use node_development for Node checks. For run_local_workflow (one registered recipe) or local_dev_server tasks, use read_development_task_logs. " +
   "Use browser_control (owner-only) for live Chrome control via port 9334. " +
-  "On DIRECTORY_APPROVAL_REQUIRED: show directories and 4 choices, wait for owner choice, call auth.directoryApproval, then retry identical tool call (never suggest editing ALLOWED_DIRS/restarting). " +
+  "On DIRECTORY_APPROVAL_REQUIRED: show directories and 4 choices, wait for owner choice, call auth.directoryApproval, then retry identical tool call. Never suggest editing ALLOWED_DIRS or restarting. " +
   "On GIT_CONFIRMATION_REQUIRED: show request, wait for owner confirmation, then retry with confirmationToken (never reuse/alter/log it). " +
   "When OWNER_COMMAND_POLICY=direct, owner build/test commands run inside authorized roots without a second approval.";
 
 const SOFT_APPROVAL_INSTRUCTIONS =
-  "Conversational approval: before destructive/irreversible actions, re-read live targets, show exact op/args/effects, wait for fresh owner reply, and prefer file_archive for local deletes.";
+  "Conversational approval: Always read the current state again before destructive/irreversible actions. Show exact op/args/effects, wait for fresh owner reply, and prefer file_archive for local deletes.";
 
 function buildServerInstructions(): string {
   const mode = resolveToolProfileMode();
