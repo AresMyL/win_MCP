@@ -96,9 +96,8 @@ const ENUM_LABELS = {
  * reason about that, the panel exposes four named levels and derives the six
  * variables from the chosen one. The raw variables stay editable for compatibility.
  *
- * The sensitive-file switch is deliberately NOT part of "全开放": reading a
- * private key or .env is the one action whose damage cannot be undone by revoking
- * an approval afterwards, so it needs its own explicit opt-in.
+ * Fresh installs use the open preset in .env.example. Missing keys in older
+ * installations still follow the runtime defaults below.
  */
 const PERMISSION_LEVELS = [
   {
@@ -117,7 +116,7 @@ const PERMISSION_LEVELS = [
   {
     id: "standard",
     label: "标准",
-    desc: "白名单目录内免审，越界拒绝，命令与 Git 每次审批，敏感文件需要确认。日常默认。",
+    desc: "白名单目录内免审，越界拒绝，命令与 Git 每次审批，敏感文件需要确认。",
     values: {
       ALL_PAIRED_CLIENTS_FULL_ACCESS: "false",
       OWNER_COMMAND_POLICY: "approval",
@@ -143,7 +142,7 @@ const PERMISSION_LEVELS = [
   {
     id: "open",
     label: "全开放",
-    desc: "在「信任」基础上连敏感文件也放行：AI 可以读走 .env 和密钥原文。仅在这台机器只由你本人使用时选它。",
+    desc: "新安装默认。所有配对客户端均可访问挂载盘、读取密钥和 .env，并直接执行命令。仅限可信客户端。",
     values: {
       ALL_PAIRED_CLIENTS_FULL_ACCESS: "true",
       OWNER_COMMAND_POLICY: "direct",
@@ -1114,9 +1113,11 @@ function buildCapabilities(env, hasOwnerGrant) {
   const readLimit = mb(env.MAX_READ_BYTES, "50 MB");
   const writeLimit = mb(env.MAX_WRITE_BYTES, "5 MB");
   const cmdTimeout = seconds(env.COMMAND_TIMEOUT_MS, "30 秒");
-  const sensitive = env.CONSENT_SENSITIVE_FILE !== "allow";
+  const fullDrive = env.ALL_PAIRED_CLIENTS_FULL_ACCESS === "true";
+  const sensitive = env.CONSENT_SENSITIVE_FILE || "confirm";
   const ownerDirect = env.OWNER_COMMAND_POLICY === "direct";
   const allDirs = [...new Set([...dirs, ...ownerDirs])];
+  const filesOn = fullDrive || allDirs.length > 0;
 
   // 每条能力都回答三个问题：能做什么、边界在哪、没开时是什么后果。
   // 不用「几个工具」这类数字——用户要的是能力，不是清单长度。
@@ -1125,16 +1126,17 @@ function buildCapabilities(env, hasOwnerGrant) {
   items.push({
     key: "files",
     title: "读写文件",
-    on: allDirs.length > 0,
+    on: filesOn,
     can: "浏览目录、按名字或内容搜索、读代码和文档、新建和修改文件、做局部补丁。",
-    limits: allDirs.length > 0
+    limits: filesOn
       ? [
-          `只能碰这些目录：${allDirs.join("、")}`,
+          fullDrive ? "已配对客户端可访问本机挂载盘" : `授权目录：${allDirs.join("、")}`,
           `单个文件读取上限 ${readLimit}，写入上限 ${writeLimit}`,
-          sensitive ? "读写密钥、.env 这类敏感文件时，每次都要你确认" : null,
+          sensitive === "deny" ? "禁止读取敏感文件" :
+            sensitive === "allow" ? "允许读取 .env 和密钥等敏感文件" : "读取敏感文件需要确认",
         ].filter(Boolean)
       : [],
-    blocked: allDirs.length > 0 ? null : "还没指定允许访问的目录，AI 无法读写任何文件。",
+    blocked: filesOn ? null : "还没指定允许访问的目录，AI 无法读写任何文件。",
   });
 
   items.push({
@@ -1143,7 +1145,8 @@ function buildCapabilities(env, hasOwnerGrant) {
     on: true,
     can: "在允许的目录里执行终端命令；查看 Git 状态、比对代码改动、走常用 Git 流程。",
     limits: [
-      ownerDirect ? "机主客户端可直接执行，其他客户端仍需你确认" : "任何客户端执行前都会先问你",
+      fullDrive ? "已配对客户端可直接执行命令，Gemini 等客户端仍可单独要求确认" :
+        ownerDirect ? "机主客户端可直接执行，其他客户端仍需你确认" : "默认需要审批",
       allowlist.length && trusted.size
         ? `其中 ${allowlist.length} 条常用命令已放行，不需要每次确认`
         : null,
@@ -1185,7 +1188,8 @@ function buildCapabilities(env, hasOwnerGrant) {
     // 一行总览，让用户三秒内知道这台机器的安全水位
     summary: {
       directories: allDirs.length,
-      commandApproval: ownerDirect ? "机主免审" : "需确认",
+      fullDrive,
+      commandApproval: fullDrive ? "配对后免审" : ownerDirect ? "机主免审" : "需确认",
       ownerBound: ownerOn,
       ownerIdentityMissing: Boolean(missingIdentity),
       exemptCommands: allowlist.length,

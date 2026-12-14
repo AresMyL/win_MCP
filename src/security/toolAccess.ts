@@ -132,6 +132,7 @@ export async function authorizeFilePath(
   return requestApproval(ctx, {
     tool: toolName,
     userId: getRequestUserId(),
+    requireFileConsent: kinds.includes("sensitive_file") && CONSENT_SENSITIVE_FILE === "confirm",
     subject: {
       kind: "path",
       key: `${[...kinds].sort().join("+")}|${resolvedPath}`,

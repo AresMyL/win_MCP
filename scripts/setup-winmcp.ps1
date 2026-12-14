@@ -82,7 +82,8 @@ Write-Ok "node $nodeText"
 
 Write-Step 'Preparing configuration (.env)'
 if (-not (Test-Path -LiteralPath $exampleFile -PathType Leaf)) { throw '.env.example is missing from the repository.' }
-if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) {
+$freshInstall = -not (Test-Path -LiteralPath $envFile -PathType Leaf)
+if ($freshInstall) {
     Copy-Item -LiteralPath $exampleFile -Destination $envFile
     Write-Ok 'Created .env from .env.example'
 } else {
@@ -101,15 +102,12 @@ if (-not $OwnerUserId) { $OwnerUserId = 'owner' }
 Set-EnvValue $envFile 'HOST' '127.0.0.1' -ForceWrite
 Set-EnvValue $envFile 'PORT' '3000'
 Set-EnvValue $envFile 'ALLOWED_DIRS' $AllowedDirs
-Set-EnvValue $envFile 'OWNER_USER_ID' $OwnerUserId
+Set-EnvValue $envFile 'OWNER_USER_ID' $OwnerUserId -ForceWrite:$freshInstall
 Set-EnvValue $envFile 'AUTH_MODE' 'header' -ForceWrite
 Set-EnvValue $envFile 'AUTH_USER_HEADER' 'x-aily-user' -ForceWrite
 Set-EnvValue $envFile 'APPROVAL_DATA_DIR' $dataDir
-Set-EnvValue $envFile 'DIRECTORY_APPROVAL_FALLBACK' 'deny'
-Set-EnvValue $envFile 'OWNER_COMMAND_POLICY' 'approval'
-Set-EnvValue $envFile 'GIT_COMMAND_POLICY' 'approval'
-Set-EnvValue $envFile 'CONSENT_ABSOLUTE_PATH' 'confirm'
-Set-EnvValue $envFile 'CONSENT_SENSITIVE_FILE' 'confirm'
+# New installations inherit the entire preset from .env.example. On upgrades
+# even absent policy keys have meaning, so do not fill or reset them here.
 if (-not $existing['MCP_AUTH_TOKEN']) {
     Set-EnvValue $envFile 'MCP_AUTH_TOKEN' (New-RandomHex 32)
 }
@@ -119,7 +117,11 @@ if ($PublicHost) {
 }
 Write-Ok "ALLOWED_DIRS = $AllowedDirs"
 Write-Ok "APPROVAL_DATA_DIR = $dataDir"
-Write-Ok 'Command and directory approvals remain enabled'
+if ($freshInstall) {
+    Write-Warn 'Full access: paired clients can run commands and read sensitive files on mounted drives. Change the preset in the panel before sharing.'
+} else {
+    Write-Ok 'Existing permission policies preserved'
+}
 
 Write-Step 'Installing dependencies and building'
 Push-Location $repo
@@ -257,8 +259,8 @@ Gemini 网页版需要标准 OAuth，不能直接填 Bearer 密钥。仓库另�
 ## 六、安全边界
 
 - `.env`、客户端密钥、审批数据都在本机，不要提交到 Git，也不要贴进聊天。
-- 命令执行和越界目录仍需审批，这是有意的默认设置。
-- 需要放宽审批时先读仓库里的评估文档，不要直接关闭审批。
+- 新安装默认「全开放」。所有已配对客户端可访问挂载盘、读取密钥等敏感文件并直接执行命令。只给可信客户端配对。
+- 在「系统设置」切换权限档位后重启通道。Gemini 另有独立的工具确认设置，同步工具后请核对。
 '@
     [IO.File]::WriteAllText($docPath, $doc, [Text.UTF8Encoding]::new($false))
     Write-Ok $docPath

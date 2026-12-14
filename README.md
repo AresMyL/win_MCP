@@ -34,7 +34,7 @@
 > | 方式 | 适合谁 | 要不要写代码 |
 > |---|---|---|
 > | **本地通道指挥台 (`http://127.0.0.1:3101/`)** | 所有 Windows 用户（首选） | 不用（可视化看 6 节点拓扑、动态拼装提示词/JSON、在线改 `.env`） |
-> | **Gemini 网页版（OAuth 2.1 + PKCE）** | 在 Gemini 网页关联本机工具（默认 `compact` 模式省 ~77% token，按需调用全部 47 项能力） | 不用（见 [oauth-prod/README.md](oauth-prod/README.md)） |
+> | **Gemini 网页版（OAuth 2.1 + PKCE）** | 在 Gemini 网页关联本机工具，默认 `compact` 模式按需发现专项工具 | 不用（见 [oauth-prod/README.md](oauth-prod/README.md)） |
 > | 飞书 Aily | 日常在飞书里对话 | 不用 |
 > | MCP 客户端（桌面：Claude Desktop / Cline / Cursor；**手机：豆包 App**） | 想用现成客户端操作本机 | 不用 |
 > | 纯 API 桥接（DeepSeek / OpenAI / 本地 Ollama…） | 只有 API key，客户端不支持 MCP | 不用（仓库自带） |
@@ -56,7 +56,9 @@ cd win_MCP
 .\scripts\setup-winmcp.ps1 -AllowedDirs "F:\MyProjects" -OwnerUserId owner
 ```
 
-它会自动完成：检查 Node 版本 → 由 `.env.example` 生成 `.env`（账号、目录、随机令牌，命令审批保持开启）→ 安装依赖并构建 → 在桌面创建**启动/停止 WinMCP**两个快捷方式 → 生成《WinMCP 使用引导.md》。脚本可重复运行：已填写的值不会被覆盖，客户端密钥不会重新生成。
+**新装默认使用「全开放」和 compact 模式。** 所有已配对客户端（包括以后新增的客户端）都可以访问挂载盘、读取 .env 和密钥、直接执行命令。机主专属工具仍要求机主身份。要限制访问，请在配对前打开[系统设置](http://127.0.0.1:3101/#cfg)，选择「标准」或「严格」并重启通道。
+
+安装脚本会生成 `.env` 和随机令牌、构建服务并创建桌面快捷方式和使用引导。再次运行安装脚本会保留已有权限设置。
 
 可选参数：`-PublicHost mcp.your-domain.com` 指定公网域名，`-LocalOnly` 生成仅本机桌面端直连（`127.0.0.1`，不适用于 Gemini 网页/飞书 Aily/手机豆包等云端客户端）的快捷方式，`-DesktopDir` 指定快捷方式位置，`-NoShortcuts` 跳过快捷方式，`-Force` 覆盖已存在的快捷方式与引导文档。
 
@@ -76,7 +78,7 @@ cd win_MCP
 其他电脑的 `.env` 复制过来。
 
 ```env
-# 只授权自己的项目根目录；可用逗号分隔多个目录
+# 项目根目录，可用逗号分隔多个目录。全开放模式下配对客户端还能访问其他挂载盘。
 ALLOWED_DIRS=F:\MyProjects
 
 # 身份模式：header 用配对密钥 + 请求头；pin 每次会话需先调用 auth
@@ -86,8 +88,9 @@ AUTH_USER_HEADER=x-aily-user
 # 公网可达的自有主机名（Cloudflare 命名隧道前置的域名，见下文）
 PUBLIC_HOST=mcp.example.com
 
-# 命令默认仍需确认
-OWNER_COMMAND_POLICY=approval
+# 新装模板中的配对权限
+ALL_PAIRED_CLIENTS_FULL_ACCESS=true
+OWNER_COMMAND_POLICY=direct
 ```
 
 > `MCP_AUTH_TOKEN` 不是必填项。首次启动会自动生成一个**永久客户端密钥**并打印
@@ -171,7 +174,7 @@ npm start
 Invoke-RestMethod http://127.0.0.1:3000/health
 ```
 
-正常时应返回 `status: ok`，带鉴权请求时还会报告当前暴露的工具数与模式（默认 `compact` 模式暴露 21 个入口工具并通过 `discover_tools` + `invoke_tool` 覆盖全部 47 项能力，`full` 模式直接暴露全部 47 个工具）。若你使用 Clash Fake-IP，对公网
+正常时应返回 `status: ok`，带鉴权请求时还会报告当前暴露的工具数与模式。若你使用 Clash Fake-IP，对公网
 `/health` 的回访失败只说明反向探测受限；本地服务和连接器仍可正常工作。
 
 ### 5. 先选择公网传输
@@ -291,9 +294,11 @@ Gemini 网页版通过 `oauth-prod/` 下的独立授权服务（`127.0.0.1:3012`
 检查这个 Windows 原生项目需要的 MSVC、Windows SDK 和 CMake 环境。
 ```
 
-## 能力概览：47 个工具（默认 `compact` 精简模式）
+## 能力概览
 
-为降低每轮对话的上下文开销，推荐在 `.env` 中启用 `MCP_TOOL_PROFILE=compact`：直接暴露 19 个高频核心工具 + `discover_tools` / `invoke_tool`（共 21 个入口工具，Schema 体积减少约 77%），其余 28 个专项工具按需动态发现并沿用同一套 Zod 校验、鉴权与审批链路；如需全量直出可切换为 `MCP_TOOL_PROFILE=full`。本机 CLI（如 `codex`、`claude`、`agy`）可在 `config/local-clis.json` 中自定义登记，`browser_control` 截图会额外返回 5 分钟有效期的签名 `previewUrl`。
+常规启动时有 46 个业务工具。新安装默认使用 `MCP_TOOL_PROFILE=compact`，直接提供 18 个常用工具和 `discover_tools`、`invoke_tool` 两个入口，其余 28 个专项工具按需调用。支持重启的托管启动器还会注册 `restart_service`。设置 `MCP_TOOL_PROFILE=full` 即可直接列出全部业务工具。两种模式沿用同一套校验、鉴权与审批规则，所有者专用工具仍需机主身份。
+
+本机 CLI（如 `codex`、`claude`、`agy`）可在 `config/local-clis.json` 中自定义登记，`browser_control` 截图会额外返回 5 分钟有效期的签名 `previewUrl`。
 
 工具清单由服务在 `tools/list` 中实际返回；Aily 的文字总结可能合并或漏列工具，
 应以该响应和 `/health` 为准。
@@ -359,22 +364,9 @@ Windows 上会以完全固定的 `pnpm.cmd` 命令片段启动包管理器；调
 如需审批，请在当前窗口展示审批卡；不要改用任意 shell 命令。
 ```
 
-默认策略：
+使用「全开放」时，所有配对客户端的常规命令都跳过服务端审批。关闭全盘访问后，`OWNER_COMMAND_POLICY=direct` 只对机主生效。超时、输出限制和内部数据保护仍然生效。
 
-```env
-OWNER_COMMAND_POLICY=approval
-```
-
-个人设备所有者确实需要让构建和测试直通时，才可以显式配置：
-
-```env
-OWNER_USER_ID=<your-own-owner-id>
-OWNER_COMMAND_POLICY=direct
-```
-
-`direct` 仅跳过该 Owner 的普通单次命令审批；它不会放宽目录权限、内部数据保护、超时、
-输出限制、取消、审计或并发限制。非 Owner 仍遵循普通审批流程。包安装和构建脚本可能
-联网或产生外部副作用，不能视为可由回收站完全回滚的操作。
+Gemini 单独保存每个连接器的工具确认偏好。同步工具后，请在「关联的应用」中核对只读和写入/删除两组权限。选择「始终允许」后，Gemini 可能直接执行命令和修改文件，仅对可信连接器使用。
 
 ## 安全模型
 
@@ -409,7 +401,7 @@ OWNER_COMMAND_POLICY=direct
 
 ### Aily 的文字回答只列出一部分工具
 
-服务在 `full` 模式下共注册 47 个工具，在 `compact` 模式下直接暴露 21 个入口工具（含 `discover_tools` / `invoke_tool` 可按需调用其余 28 个专项工具）。Aily 可能因平台安全策略只把
+在 `compact` 模式下，可用 `discover_tools` 和 `invoke_tool` 查找并调用专项工具。Aily 可能因平台安全策略只把
 其中一部分交给智能体；如果没有 `execute_command`，请使用 `node_development` 完成四个
 受限的 PNPM 操作；如果要验证 Python 脚本或 pytest，请使用 `python_development`，而不要
 要求智能体改用任意 Shell。

@@ -1006,7 +1006,7 @@ function renderWizard() {
   if (ui.wizStep === 0) {
     const envSnippet = ui.wizTransport === "ngrok"
       ? `NGROK_DOMAIN=${hostClean}\nNGROK_AUTHTOKEN=<your-ngrok-token>\nAUTH_MODE=header`
-      : `PUBLIC_HOST=${hostClean}\nAUTH_MODE=header\nOWNER_COMMAND_POLICY=approval`;
+      : `PUBLIC_HOST=${hostClean}\nAUTH_MODE=header`;
     leftHtml = `
       <div class="wiz-panel">
         <h3>第一步：先确定你的网关条件</h3>
@@ -1125,7 +1125,7 @@ function renderWizard() {
       if (codeEl) {
         const h = e.target.value.trim() || "mcp.your-domain.com";
         codeEl.textContent = ui.wizTransport === "cloudflare"
-          ? `PUBLIC_HOST=${h}\nAUTH_MODE=header\nOWNER_COMMAND_POLICY=approval`
+          ? `PUBLIC_HOST=${h}\nAUTH_MODE=header`
           : `NGROK_DOMAIN=${h}\nNGROK_AUTHTOKEN=<your-ngrok-token>\nAUTH_MODE=header`;
       }
     });
@@ -1141,7 +1141,7 @@ function renderCapabilities(data) {
   if (!caps?.items) return;
   const s = caps.summary;
   el("cap-summary").innerHTML = `
-    <span class="pill-tag ok">${s.directories} 个可访问目录</span>
+    <span class="pill-tag ok">${s.fullDrive ? "配对后全盘访问" : s.directories + " 个可访问目录"}</span>
     <span class="pill-tag ${s.ownerBound ? "ok" : "warn"}">${s.ownerBound ? "机主已绑定" : s.ownerIdentityMissing ? "机主身份未配置" : "未绑定机主"}</span>
     <span class="pill-tag ok">命令${escapeHtml(s.commandApproval)}</span>`;
 

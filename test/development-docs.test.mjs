@@ -138,9 +138,9 @@ test("README does not expose real credentials", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 7. All configuration keys in .env.example exist in config.ts
+// 7. All configuration keys in .env.example have a runtime reader
 // ---------------------------------------------------------------------------
-test("all .env.example keys are referenced in config.ts", () => {
+test("all .env.example keys have runtime readers", () => {
   const envKeys = [];
   for (const line of ENV_EXAMPLE.split("\n")) {
     const trimmed = line.trim();
@@ -151,9 +151,10 @@ test("all .env.example keys are referenced in config.ts", () => {
     if (key) envKeys.push(key);
   }
   for (const key of envKeys) {
+    const source = key === "MCP_TOOL_PROFILE" ? read("src/tools/toolProfile.ts") : CONFIG;
     assert.ok(
-      CONFIG.includes(`"${key}"`) || CONFIG.includes(`process.env.${key}`),
-      `config.ts does not reference env key: ${key}`,
+      source.includes(`"${key}"`) || source.includes(`process.env.${key}`) || source.includes(`env.${key}`),
+      `Missing reader for env key: ${key}`,
     );
   }
 });

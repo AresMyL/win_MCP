@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -34,6 +34,45 @@ test("panel reports the same owner state for the summary and both owner capabili
     });
     const [ready] = await once(child.stdout, "data", { signal: AbortSignal.timeout(10000) });
     assert.match(ready.toString(), /WinMCP panel/);
+    await t.test("new installs start open and preserve panel choices on reinstall", async () => {
+      const base = `http://127.0.0.1:${port}/api`;
+      const state = async () => (await fetch(base + "/state")).json();
+      const env = path.join(root, ".env");
+      const template = path.join(root, ".env.example");
+      await copyFile(path.resolve(source, "../.env.example"), template);
+      const setup = () => execFileSync("powershell.exe", [
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/setup-winmcp.ps1",
+        "-NoShortcuts", "-LocalOnly", "-OwnerUserId", "test-owner",
+      ], { cwd: root, windowsHide: true, env: { ...process.env, LOCALAPPDATA: root } });
+      if (process.platform === "win32") {
+        await mkdir(path.join(root, "scripts"));
+        await mkdir(path.join(root, "node_modules"));
+        await copyFile(path.resolve(source, "../scripts/setup-winmcp.ps1"), path.join(root, "scripts/setup-winmcp.ps1"));
+        // Exercise the installer without downloading packages or building the real checkout.
+        await writeFile(path.join(root, "package.json"), JSON.stringify({ scripts: { build: "node --version" } }));
+        setup();
+        assert.match(await readFile(env, "utf8"), /^OWNER_USER_ID=test-owner\r?$/m);
+      } else {
+        await copyFile(template, env);
+      }
+      const fresh = await state();
+      assert.equal(fresh.permissions.active, "open");
+      assert.equal(fresh.toolProfile, "compact");
+      assert.equal(fresh.capabilities.summary.fullDrive, true);
+      assert.equal(fresh.capabilities.summary.ownerBound, false);
+      assert.equal(fresh.capabilities.items.find(i => i.key === "files").on, true);
+      for (const level of ["strict", "trusted", "open", "standard"]) {
+        const res = await fetch(base + "/permissions", {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ level }),
+        });
+        assert.equal(res.status, 200);
+        const next = await state();
+        assert.equal(next.permissions.active, level);
+        assert.equal(next.capabilities.summary.fullDrive, ["open", "trusted"].includes(level));
+      }
+      if (process.platform === "win32") setup();
+      assert.equal((await state()).permissions.active, "standard");
+    });
     const user = "OWNER_USER_ID=owner\n";
     for (const [name, env, owner, expected, missingIdentity = false] of [
       ["dynamic owner only", user, true, true],

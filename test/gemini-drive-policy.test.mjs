@@ -52,6 +52,37 @@ test("Gemini drive access and soft approvals stay scoped to the paired client", 
   }
 });
 
+test("paired drive access respects open and trusted sensitive-file policies", { skip: process.platform !== "win32" }, async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "winmcp-drive-consent-"));
+  const file = path.join(temp, ".env");
+  fs.writeFileSync(file, "TEST_MARKER=fixture-only");
+  try {
+    for (const policy of ["allow", "confirm"]) {
+      const fixture = await startMcpFixture({
+        approvalDataDir: path.join(temp, policy),
+        env: {
+          AUTH_MODE: "header",
+          ALL_PAIRED_CLIENTS_FULL_ACCESS: "true",
+          CONSENT_ABSOLUTE_PATH: "allow",
+          CONSENT_SENSITIVE_FILE: policy,
+        },
+      });
+      try {
+        const result = await fixture.callModern("read_file", { path: file }, "guest");
+        if (policy === "allow") assert.match(result.content[0].text, /fixture-only/);
+        else {
+          assert.equal(result.resultType, "input_required");
+          assert.ok(!JSON.stringify(result).includes("fixture-only"));
+        }
+      } finally {
+        await fixture.stop();
+      }
+    }
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
 test("all-client drive access uses pairing and leaves owner-only tools scoped", { skip: process.platform !== "win32" }, async () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "winmcp-paired-policy-"));
   const work = path.join(temp, "work");

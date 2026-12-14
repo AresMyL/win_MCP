@@ -27,6 +27,8 @@ export interface ApprovalRequest {
   subject: { kind: ApprovalSubjectKind; key: string; display: string };
   argsDigest: string;
   reasons: string[];
+  /** A file consent policy may still require approval on a mounted drive. */
+  requireFileConsent?: boolean;
   priorSubjectKeys?: string[];
   authorizedDirectoryRootsDigest?: string;
   /** Restrict the elicitation to a single allow_once/deny decision. */
@@ -126,7 +128,7 @@ export async function requestApproval(
   ctx: ServerContext,
   request: ApprovalRequest,
 ): Promise<ApprovalOutcome> {
-  if (hasFullDriveAccess(request.userId)) return true;
+  if (!request.requireFileConsent && hasFullDriveAccess(request.userId)) return true;
   const decisionMode = requestDecisionMode(request);
   if (
     decisionMode !== "single_use" &&
