@@ -242,7 +242,9 @@ def main():
     if code == 200 and "result" in body:
         si = body["result"].get("serverInfo", {})
         test("Server name correct", si.get("name") == "win-mcp", str(si))
-        test("Server version 1.0.0", si.get("version") == "1.0.0", str(si.get("version")))
+        with open(os.path.join(PROJECT_DIR, "package.json"), encoding="utf-8") as package_file:
+            version = json.load(package_file)["version"]
+        test(f"Server version {version}", si.get("version") == version, str(si.get("version")))
 
     # === Tools List ===
     rid += 1
