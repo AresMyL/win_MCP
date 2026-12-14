@@ -36,7 +36,8 @@ test("panel reports the same owner state for the summary and both owner capabili
     assert.match(ready.toString(), /WinMCP panel/);
     await t.test("new installs start open and preserve panel choices on reinstall", async () => {
       const base = `http://127.0.0.1:${port}/api`;
-      const state = async () => (await fetch(base + "/state")).json();
+      // The synchronous installer can outlive the server's idle socket timeout.
+      const state = async () => (await fetch(base + "/state", { headers: { connection: "close" } })).json();
       const env = path.join(root, ".env");
       const template = path.join(root, ".env.example");
       await copyFile(path.resolve(source, "../.env.example"), template);
@@ -63,7 +64,7 @@ test("panel reports the same owner state for the summary and both owner capabili
       assert.equal(fresh.capabilities.items.find(i => i.key === "files").on, true);
       for (const level of ["strict", "trusted", "open", "standard"]) {
         const res = await fetch(base + "/permissions", {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ level }),
+          method: "POST", headers: { "content-type": "application/json", connection: "close" }, body: JSON.stringify({ level }),
         });
         assert.equal(res.status, 200);
         const next = await state();

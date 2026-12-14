@@ -104,7 +104,8 @@ export async function startMcpFixture({
   child.stderr.on("data", (chunk) => output.push(String(chunk)));
   const baseUrl = `http://127.0.0.1:${port}`;
   let ready = false;
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  const startupDeadline = Date.now() + 20_000;
+  while (child.exitCode === null && Date.now() < startupDeadline) {
     try {
       if ((await fetch(`${baseUrl}/health`)).ok) { ready = true; break; }
     } catch {}

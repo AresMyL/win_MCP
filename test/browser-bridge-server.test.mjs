@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import net from "node:net";
 import crypto from "node:crypto";
 import path from "node:path";
@@ -49,7 +50,10 @@ async function dialWs(port, token) {
   return sock;
 }
 
-test("bridge-server filters unidentified unknown sockets and reassembles fragmented screenshot frames", async () => {
+test("bridge-server filters unidentified unknown sockets and reassembles fragmented screenshot frames", {
+  // The browser bridge is a separate checkout, excluded from WinMCP's Git tree.
+  skip: !existsSync(SERVER_PATH) && "Optional browser-bridge/server/bridge-server.mjs is not installed",
+}, async () => {
   const port = 19334;
   const token = "test-frag-token-123456";
   const child = spawn(process.execPath, [SERVER_PATH], {
