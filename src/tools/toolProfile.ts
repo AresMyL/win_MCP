@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
+import type { McpServer, ServerContext, ToolAnnotations } from "@modelcontextprotocol/server";
+import { toolAnnotations } from "./toolAnnotations.js";
 import { toolError, toolJson } from "./results.js";
 
 export type ToolProfileMode = "compact" | "full";
@@ -20,6 +21,7 @@ export const CORE_TOOL_NAMES = new Set<string>([
   "file_archive",
   "execute_command",
   "command_task",
+  "command_task_status",
   "browser_control",
   "git_status",
   "git_diff",
@@ -35,6 +37,7 @@ interface DeferredToolEntry {
   name: string;
   description: string;
   summary: string;
+  annotations: ToolAnnotations;
   inputSchema: unknown;
   callback: (args: unknown, ctx: ServerContext) => Promise<unknown> | unknown;
 }
@@ -80,13 +83,6 @@ export function createProfiledRegistrar(
   server: McpServer,
   mode: ToolProfileMode = resolveToolProfileMode(),
 ): ProfiledRegistrationResult {
-  if (mode === "full") {
-    return {
-      registrar: server,
-      finalize: () => ({ mode: "full", directCount: 0, deferredCount: 0 }),
-    };
-  }
-
   const deferred = new Map<string, DeferredToolEntry>();
   let directCount = 0;
 
@@ -95,16 +91,18 @@ export function createProfiledRegistrar(
       if (prop === "registerTool") {
         return (
           name: string,
-          config: { description?: string; inputSchema?: unknown; [k: string]: unknown },
+          config: { description?: string; inputSchema?: unknown; annotations?: ToolAnnotations; [k: string]: unknown },
           callback: (args: unknown, ctx: ServerContext) => Promise<unknown> | unknown,
         ) => {
-          if (CORE_TOOL_NAMES.has(name)) {
+          const annotations = toolAnnotations(name, config.annotations);
+          if (mode === "full" || CORE_TOOL_NAMES.has(name)) {
             directCount += 1;
-            return (target.registerTool as Function).call(target, name, config, callback);
+            return (target.registerTool as Function).call(target, name, { ...config, annotations }, callback);
           }
           const description = typeof config?.description === "string" ? config.description : "";
           deferred.set(name, {
             name,
+            annotations,
             description,
             summary: summarizeDescription(description),
             inputSchema: config?.inputSchema,
@@ -119,9 +117,11 @@ export function createProfiledRegistrar(
   });
 
   const finalize = () => {
+    if (mode === "full") return { mode, directCount, deferredCount: 0 } as const;
     server.registerTool(
       "discover_tools",
       {
+        annotations: toolAnnotations("discover_tools"),
         description:
           "List specialized deferred tools (Android/Windows/Python/Java/Node dev, workspaces, workflows, dev servers, binary/text transfers, git_workflow, web_fetch, todo, etc.) or inspect one tool's full JSON schema by exact name before calling invoke_tool.",
         inputSchema: {
@@ -143,6 +143,7 @@ export function createProfiledRegistrar(
             tool: {
               name: entry.name,
               description: entry.description,
+              annotations: entry.annotations,
               inputSchema: toJsonSchemaSafe(entry.inputSchema),
             },
           });
@@ -167,6 +168,7 @@ export function createProfiledRegistrar(
     server.registerTool(
       "invoke_tool",
       {
+        annotations: toolAnnotations("invoke_tool"),
         description:
           "Invoke any specialized deferred tool discovered via discover_tools using the exact same auth, approval, and validation pipeline.",
         inputSchema: {

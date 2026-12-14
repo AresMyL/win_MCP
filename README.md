@@ -296,7 +296,7 @@ Gemini 网页版通过 `oauth-prod/` 下的独立授权服务（`127.0.0.1:3012`
 
 ## 能力概览
 
-常规启动时有 46 个业务工具。新安装默认使用 `MCP_TOOL_PROFILE=compact`，直接提供 18 个常用工具和 `discover_tools`、`invoke_tool` 两个入口，其余 28 个专项工具按需调用。支持重启的托管启动器还会注册 `restart_service`。设置 `MCP_TOOL_PROFILE=full` 即可直接列出全部业务工具。两种模式沿用同一套校验、鉴权与审批规则，所有者专用工具仍需机主身份。
+常规启动时有 47 个业务工具。新安装默认使用 `MCP_TOOL_PROFILE=compact`，直接提供 19 个常用工具和 `discover_tools`、`invoke_tool` 两个入口，其余 28 个专项工具按需调用。支持重启的托管启动器还会注册 `restart_service`。设置 `MCP_TOOL_PROFILE=full` 即可直接列出全部业务工具。两种模式沿用同一套校验、鉴权与审批规则，所有者专用工具仍需机主身份。
 
 本机 CLI（如 `codex`、`claude`、`agy`）可在 `config/local-clis.json` 中自定义登记，`browser_control` 截图会额外返回 5 分钟有效期的签名 `previewUrl`。
 
@@ -308,7 +308,7 @@ Gemini 网页版通过 `oauth-prod/` 下的独立授权服务（`127.0.0.1:3012`
 | 连通与授权 | `ping`、`auth`、`list_allowed_directories` |
 | 客户端管理 | `manage_clients`（owner 专用：签发配对码、列出已配对客户端、按 id 或 label 单独吊销） |
 | 文件与目录 | `read_file`、`write_file`、`edit_file`、`create_directory`、`list_directory`、`move_file`、`search_files`、`search_content`、`get_file_info`、`compare_files`、`apply_patch` |
-| 命令与 Git | `execute_command`（支持 `background=true` 异步后台执行）、`command_task`（短长轮询探活、增量日志与进程树终止）、`git_status`、`git_diff` |
+| 命令与 Git | `execute_command`（支持 `background=true` 异步后台执行）、`command_task_status`（只读轮询、增量日志及任务列表）、`command_task`（停止任务，兼容原有轮询和列表查询）、`git_status`、`git_diff` |
 | 浏览器控制 | `browser_control`（仅 owner；通过 WinMCP Browser Bridge 9334 端口控制本机 Chrome 标签页、快照、点击、输入、截图等） |
 | 结构化 Git | `git_workflow`（固定 Git 工作流 action） |
 | 网络与任务 | `web_fetch`、`todo_write`、`todo_read`、`ask_user` |

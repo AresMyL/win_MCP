@@ -8,7 +8,7 @@ import test from "node:test";
 
 const projectDir = path.resolve(import.meta.dirname, "..");
 const expected = [
-  "ping", "read_file", "write_file", "edit_file", "create_directory",
+  "browser_control", "command_task", "command_task_status", "ping", "read_file", "write_file", "edit_file", "create_directory",
   "list_directory", "move_file", "search_files", "get_file_info", "file_archive",
   "list_allowed_directories", "auth", "execute_command", "search_content",  "git_status", "git_diff", "git_workflow", "java_development", "compare_files", "apply_patch", "web_fetch", "manage_binary_artifact", "manage_text_transfer",
   "todo_write", "todo_read", "ask_user",
@@ -64,6 +64,7 @@ test("production MCP advertises exactly the expected tool inventory", async () =
     env: {
       ...process.env,
       HOST: "127.0.0.1",
+      MCP_TOOL_PROFILE: "full",
       PORT: String(port),
       ALLOWED_DIRS: root,
       APPROVAL_DATA_DIR: path.join(root, "approvals"),
@@ -93,7 +94,7 @@ test("production MCP advertises exactly the expected tool inventory", async () =
     });
     assert.equal(initialized.status, 200);
     const { instructions } = parseMcp(await initialized.text()).result;
-    for (const name of ["git_status", "node_development", "run_local_workflow", "local_dev_server", "read_development_task_logs"]) {
+    for (const name of ["command_task_status", "git_status", "node_development", "run_local_workflow", "local_dev_server", "read_development_task_logs"]) {
       assert.ok(instructions.includes(name), `Missing client instruction for ${name}`);
     }
     const response = await fetch(`${base}/mcp`, {
@@ -110,9 +111,25 @@ test("production MCP advertises exactly the expected tool inventory", async () =
     // future edit that adds a writer here fails even if the list above is edited
     // to match.
     const reads = payload.result.tools.filter(t => t.annotations?.readOnlyHint).map(t => t.name);
-    assert.deepEqual(reads.sort(), ["read_file","list_directory","search_files","get_file_info","list_allowed_directories","git_status","git_diff","search_content","compare_files","list_local_workspaces"].sort());
+    assert.deepEqual(reads.sort(), [
+      "ping", "read_file", "list_directory", "search_files", "get_file_info", "list_allowed_directories",
+      "git_status", "git_diff", "search_content", "compare_files", "list_local_workspaces", "command_task_status",
+      "todo_read", "get_development_task", "list_development_tasks", "read_development_task_logs",
+      "inspect_development_environment", "web_fetch",
+    ].sort());
+    for (const { name, annotations } of payload.result.tools) {
+      for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) {
+        assert.equal(typeof annotations?.[hint], "boolean", name + "." + hint);
+      }
+      assert.equal(annotations.destructiveHint, !annotations.readOnlyHint, name);
+    }
+    const byName = new Map(payload.result.tools.map(t => [t.name, t]));
+    assert.deepEqual(byName.get("command_task_status").inputSchema.properties.action.enum, ["poll", "list"]);
+    assert.deepEqual(byName.get("command_task").inputSchema.properties.action.enum, ["poll", "stop", "list"]);
+    assert.equal(byName.get("web_fetch").annotations.openWorldHint, true);
+    assert.equal(byName.get("execute_command").annotations.openWorldHint, true);
     const mutating = payload.result.tools.filter(t => !t.annotations?.readOnlyHint).map(t => t.name);
-    for (const name of ["write_file", "edit_file", "create_directory", "move_file", "file_archive", "apply_patch", "execute_command", "run_local_workflow", "local_dev_server", "manage_clients"]) {
+    for (const name of ["command_task", "write_file", "edit_file", "create_directory", "move_file", "file_archive", "apply_patch", "execute_command", "run_local_workflow", "local_dev_server", "manage_clients"]) {
       assert.ok(mutating.includes(name), `${name} must never advertise readOnlyHint`);
     }
     assert.match(instructions, /one registered recipe/);

@@ -171,21 +171,27 @@ export class BackgroundCommandManager {
     this.maxOutputChars = options?.maxOutputChars ?? MAX_BG_OUTPUT_CHARS;
   }
 
-  private pruneTerminalTasks(): void {
+  private isExpired(task: ManagedTask, now: number): boolean {
+    return task.finishedEpochMs !== null && now - task.finishedEpochMs > TERMINAL_RETENTION_MS;
+  }
+
+  private pruneTerminalTasks(justFinished?: ManagedTask): void {
     const now = Date.now();
     const terminal: ManagedTask[] = [];
     for (const task of this.tasks.values()) {
-      if (task.status !== "running") {
-        if (task.finishedEpochMs !== null && now - task.finishedEpochMs > TERMINAL_RETENTION_MS) {
+      if (task.status !== "running" && task !== justFinished) {
+        if (this.isExpired(task, now)) {
           this.tasks.delete(task.id);
         } else {
           terminal.push(task);
         }
       }
     }
-    if (terminal.length > MAX_RETAINED_TERMINAL_TASKS) {
+    // Reserve a slot for the result that just woke pollers, even on timestamp ties.
+    const limit = MAX_RETAINED_TERMINAL_TASKS - (justFinished ? 1 : 0);
+    if (terminal.length > limit) {
       terminal.sort((a, b) => (a.finishedEpochMs ?? 0) - (b.finishedEpochMs ?? 0));
-      const excess = terminal.length - MAX_RETAINED_TERMINAL_TASKS;
+      const excess = terminal.length - limit;
       for (let i = 0; i < excess; i += 1) {
         this.tasks.delete(terminal[i].id);
       }
@@ -341,6 +347,7 @@ export class BackgroundCommandManager {
       } else {
         task.status = "failed";
       }
+      this.pruneTerminalTasks(task);
       this.notifyWaiters(task);
     };
 
@@ -382,9 +389,8 @@ export class BackgroundCommandManager {
     waitMs?: number;
     signal?: AbortSignal;
   }): Promise<CommandTaskSnapshot | null> {
-    this.pruneTerminalTasks();
     const task = this.tasks.get(options.taskId);
-    if (!task || task.userId !== options.userId) return null;
+    if (!task || task.userId !== options.userId || this.isExpired(task, Date.now())) return null;
 
     const stdoutCursor = Math.max(0, options.stdoutCursor ?? 0);
     const stderrCursor = Math.max(0, options.stderrCursor ?? 0);
@@ -435,10 +441,10 @@ export class BackgroundCommandManager {
   }
 
   list(userId: string): CommandTaskSummary[] {
-    this.pruneTerminalTasks();
+    const now = Date.now();
     const items: CommandTaskSummary[] = [];
     for (const task of this.tasks.values()) {
-      if (task.userId !== userId) continue;
+      if (task.userId !== userId || this.isExpired(task, now)) continue;
       items.push({
         taskId: task.id,
         status: task.status,
@@ -467,28 +473,32 @@ export class BackgroundCommandManager {
 export const backgroundCommandManager = new BackgroundCommandManager();
 
 export function registerCommandTaskTool(server: McpServer): void {
-  server.registerTool(
-    "command_task",
+  const register = (name: "command_task" | "command_task_status") => server.registerTool(
+    name,
     {
-      description:
-        "Poll, stop, or list background shell commands from execute_command(background=true). " +
-        "action='poll' long-polls up to waitMs (default 20000, max 25000) and returns sanitized incremental stdout/stderr.",
+      description: name === "command_task_status"
+        ? "Poll or list background commands without stopping them. Poll returns incremental stdout/stderr using the supplied cursors."
+        : "Poll, stop, or list background shell commands from execute_command(background=true). " +
+          "Prefer command_task_status for polling and listing.",
       inputSchema: {
-        action: z.enum(["poll", "stop", "list"]).describe("poll | stop | list"),
-        taskId: z.string().uuid().optional().describe("Task ID (required for poll/stop)."),
+        action: name === "command_task_status"
+          ? z.enum(["poll", "list"])
+          : z.enum(["poll", "stop", "list"]).describe("poll | stop | list"),
+        taskId: z.string().uuid().optional().describe(name === "command_task_status"
+          ? "Task ID (required for poll)." : "Task ID (required for poll/stop)."),
         waitMs: z.number().int().min(0).max(MAX_POLL_WAIT_MS).optional().describe("Poll wait ms (default 20000, max 25000)."),
         stdoutCursor: z.number().int().min(0).optional().describe("Previous stdoutCursor."),
         stderrCursor: z.number().int().min(0).optional().describe("Previous stderrCursor."),
       },
     },
     async (args, ctx: ServerContext) => {
-      const accessError = authorizeToolCall("command_task", args);
+      const accessError = authorizeToolCall(name, args);
       if (accessError) return accessError;
       const userId = getRequestUserId() ?? "anonymous";
 
       return runTool(
         {
-          name: "command_task",
+          name,
           concurrency: "default",
           subject: { kind: "path", key: args.taskId ?? args.action, display: args.taskId ?? args.action },
         },
@@ -497,7 +507,7 @@ export function registerCommandTaskTool(server: McpServer): void {
             return toolJson({ ok: true, tasks: backgroundCommandManager.list(userId) });
           }
           if (!args.taskId) {
-            return toolError("INVALID_ARGUMENT", `taskId is required for command_task action='${args.action}'.`);
+            return toolError("INVALID_ARGUMENT", `taskId is required for ${name} action='${args.action}'.`);
           }
           if (args.action === "poll") {
             const snap = await backgroundCommandManager.poll({
@@ -513,6 +523,9 @@ export function registerCommandTaskTool(server: McpServer): void {
             }
             return toolJson({ ok: true, ...snap });
           }
+          if (name !== "command_task" || args.action !== "stop") {
+            return toolError("INVALID_ARGUMENT", "Unsupported command task action.");
+          }
           const snap = await backgroundCommandManager.stop({
             userId,
             taskId: args.taskId,
@@ -527,4 +540,6 @@ export function registerCommandTaskTool(server: McpServer): void {
       );
     },
   );
+  register("command_task");
+  register("command_task_status");
 }
