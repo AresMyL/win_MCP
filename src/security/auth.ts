@@ -11,6 +11,7 @@ import {
   AUTH_EMAIL_HEADER,
   AUTH_ENABLED,
   AUTH_USER_HEADER,
+  BINARY_ARTIFACT_UPLOAD_RATE_PER_MIN,
   MCP_AUTH_TOKEN,
   OWNER_CLIENT_ID,
   isOwnerClientId,
@@ -119,6 +120,22 @@ export function corsPreflight(
   next();
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Only classify the call here. The tool still validates the schema and owner.
+function isArtifactUpload(body: unknown): boolean {
+  if (!isRecord(body) || body.method !== "tools/call" || !isRecord(body.params)) return false;
+  let { name, arguments: args } = body.params;
+  if (name === "invoke_tool" && isRecord(args) && typeof args.name === "string") {
+    name = args.name.trim();
+    args = args.arguments;
+  }
+  if (name !== "manage_binary_artifact" || !isRecord(args)) return false;
+  return args.action === "upload_begin" || args.action === "upload_chunk" || args.action === "upload_commit";
+}
+
 /**
  * Combined auth + rate-limit middleware for the MCP endpoint.
  *
@@ -150,12 +167,17 @@ export function authMiddleware(
   }
 
   // --- Rate limit check ---
-  const rateLimitKey = token || req.ip || "unknown";
-  const rateLimitResult = checkRateLimit(rateLimitKey);
+  const upload = req.method === "POST" && isArtifactUpload(req.body);
+  const limit = upload ? BINARY_ARTIFACT_UPLOAD_RATE_PER_MIN : RATE_LIMIT_PER_MIN;
+  const rateLimitKey = `${upload ? "upload" : "general"}:${token || req.ip || "unknown"}`;
+  const rateLimitResult = checkRateLimit(rateLimitKey, limit);
+  res.set("X-RateLimit-Limit", String(limit));
+  res.set("X-RateLimit-Remaining", String(rateLimitResult.remaining));
 
   if (!rateLimitResult.allowed) {
     logger.warn("rate_limit_exceeded", {
       ip: req.ip,
+      upload,
       bearerAuthenticated: Boolean(token),
     });
     res.set("Retry-After", String(Math.ceil((rateLimitResult.resetAt - Date.now()) / 1000)));
@@ -167,13 +189,8 @@ export function authMiddleware(
       },
       id: null,
     });
-      return;
+    return;
   }
-
-  // Attach rate-limit headers (limit reflects the configured value, not a
-  // hardcoded 60 — a previous version drifted from RATE_LIMIT_PER_MIN).
-  res.set("X-RateLimit-Limit", String(RATE_LIMIT_PER_MIN));
-  res.set("X-RateLimit-Remaining", String(rateLimitResult.remaining));
 
   // Stash the validated token on the request for the route handler to pick up
   // and propagate via AsyncLocalStorage (see security/requestContext.ts).

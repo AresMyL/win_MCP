@@ -24,6 +24,7 @@ import {
   APPROVAL_TIMEOUT_MS,
   AUTH_ENABLED,
   AUTH_MODE,
+  MCP_JSON_LIMIT_BYTES,
   DEV_MAX_BUILDS,
   DEV_MAX_TASKS,
   DEV_TASK_DATA_DIR,
@@ -438,6 +439,7 @@ const allowedRequestHosts = [
 
 const app: Express = createMcpExpressApp({
   host: HOST,
+  jsonLimit: String(MCP_JSON_LIMIT_BYTES),
   allowedHosts: allowedRequestHosts,
   allowedOrigins: allowedRequestHosts,
 });

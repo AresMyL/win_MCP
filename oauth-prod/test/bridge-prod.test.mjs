@@ -111,6 +111,14 @@ function startStubUpstream() {
         }
         const id = parsed?.id ?? null;
         const method = parsed?.method;
+        if (method === "tools/call" && parsed.params?.name === "manage_binary_artifact") {
+          res.writeHead(429, {
+            "Content-Type": "application/json", "Retry-After": "17",
+            "X-RateLimit-Limit": "180", "X-RateLimit-Remaining": "0", "X-Internal": "private",
+          });
+          res.end(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32002, message: "Rate limited" } }));
+          return;
+        }
         let result;
         if (method === "initialize") {
           result = {
@@ -461,6 +469,19 @@ test("a client that already declares elicitation keeps its own capability object
     forwarded.params._meta["io.modelcontextprotocol/clientCapabilities"].elicitation,
     { url: {} },
   );
+});
+
+test("proxied upload preserves upstream 429 and retry headers only from the allowlist", async () => {
+  const res = await postMcp({
+    jsonrpc: "2.0", id: 9, method: "tools/call",
+    params: { name: "manage_binary_artifact", arguments: { action: "upload_begin" } },
+  }, "good-token");
+  assert.equal(res.status, 429);
+  assert.equal(res.headers.get("retry-after"), "17");
+  assert.equal(res.headers.get("x-ratelimit-limit"), "180");
+  assert.equal(res.headers.get("x-ratelimit-remaining"), "0");
+  assert.equal(res.headers.get("x-internal"), null);
+  assert.equal((await res.json()).error.code, -32002);
 });
 
 test("methods other than tools/call are forwarded without an envelope", async () => {

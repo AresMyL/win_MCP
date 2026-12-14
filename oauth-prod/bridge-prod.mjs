@@ -63,6 +63,9 @@ const FORWARD_REQUEST_HEADERS = new Set([
 // Headers copied from the upstream response back to Gemini (allowlist).
 const FORWARD_RESPONSE_HEADERS = new Set([
   "content-type",
+  "retry-after",
+  "x-ratelimit-limit",
+  "x-ratelimit-remaining",
   "mcp-session-id",
   "mcp-protocol-version",
   "cache-control",

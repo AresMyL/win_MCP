@@ -2,7 +2,7 @@
  * Sliding-window rate limiter — per-token (or per-IP) request throttling.
  *
  * Each unique key gets a rolling window of timestamps. Requests exceeding
- * RATE_LIMIT_PER_MIN within the last 60 seconds are rejected.
+ * the selected limit within the last 60 seconds are rejected.
  */
 
 import { RATE_LIMIT_PER_MIN } from "../config.js";
@@ -40,7 +40,7 @@ export interface RateLimitResult {
  * Check whether a request from `key` should be allowed.
  * Call this on every MCP request to enforce the rate limit.
  */
-export function checkRateLimit(key: string): RateLimitResult {
+export function checkRateLimit(key: string, limit = RATE_LIMIT_PER_MIN): RateLimitResult {
   cleanup();
   const now = Date.now();
   const cutoff = now - WINDOW_MS;
@@ -54,7 +54,7 @@ export function checkRateLimit(key: string): RateLimitResult {
   // Prune old timestamps
   entry.timestamps = entry.timestamps.filter((t) => t > cutoff);
 
-  if (entry.timestamps.length >= RATE_LIMIT_PER_MIN) {
+  if (entry.timestamps.length >= limit) {
     const oldest = entry.timestamps[0];
     return {
       allowed: false,
@@ -66,7 +66,7 @@ export function checkRateLimit(key: string): RateLimitResult {
   entry.timestamps.push(now);
   return {
     allowed: true,
-    remaining: RATE_LIMIT_PER_MIN - entry.timestamps.length,
+    remaining: limit - entry.timestamps.length,
     resetAt: 0,
   };
 }
