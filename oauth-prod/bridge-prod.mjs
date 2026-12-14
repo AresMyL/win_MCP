@@ -599,7 +599,7 @@ export function createServer(settings) {
       if (err?.name === "TimeoutError" || err?.name === "AbortError") {
         return sendJson(res, 504, {
           error: "upstream_timeout",
-          message: "Upstream tool call timed out. For long-running commands, use execute_command(background=true) and poll with command_task.",
+          message: "Upstream tool call timed out. For long-running commands, use execute_command(background=true) and poll with command_task_status.",
         });
       }
       return sendJson(res, 502, { error: "upstream_unavailable" });
