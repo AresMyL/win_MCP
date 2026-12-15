@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   BINARY_ARTIFACT_CHUNK_BYTES,
-  BINARY_ARTIFACT_MAX_BYTES,
+  BINARY_ARTIFACT_UPLOAD_MAX_BYTES,
   BINARY_ARTIFACT_MAX_UPLOADS,
   BINARY_ARTIFACT_UPLOAD_TTL_MS,
 } from "../config.js";
@@ -69,7 +69,7 @@ export class ArtifactUploadService {
   ) {
     this.chunkBytes = options.chunkBytes ?? BINARY_ARTIFACT_CHUNK_BYTES;
     this.ttlMs = options.ttlMs ?? BINARY_ARTIFACT_UPLOAD_TTL_MS;
-    this.maxBytes = options.maxBytes ?? BINARY_ARTIFACT_MAX_BYTES;
+    this.maxBytes = options.maxBytes ?? BINARY_ARTIFACT_UPLOAD_MAX_BYTES;
     this.maxUploads = options.maxUploads ?? BINARY_ARTIFACT_MAX_UPLOADS;
     this.now = options.now ?? Date.now;
   }

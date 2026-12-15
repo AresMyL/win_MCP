@@ -147,8 +147,15 @@ export const APPROVAL_DATA_DIR = process.env.APPROVAL_DATA_DIR || path.join(loca
 export const BINARY_ARTIFACT_MAX_BYTES = envBoundedPositiveInt(
   "BINARY_ARTIFACT_MAX_BYTES", 100 * 1024 * 1024, 1024 * 1024 * 1024,
 );
+export const BINARY_ARTIFACT_UPLOAD_MAX_BYTES = envBoundedPositiveInt(
+  "BINARY_ARTIFACT_UPLOAD_MAX_BYTES", BINARY_ARTIFACT_MAX_BYTES, 1024 * 1024 * 1024,
+);
 export const BINARY_ARTIFACT_CHUNK_BYTES = envBoundedPositiveInt(
   "BINARY_ARTIFACT_CHUNK_BYTES", 512 * 1024, 4 * 1024 * 1024,
+);
+// Reserve 64 KiB for the JSON-RPC envelope and metadata around a Base64 chunk.
+export const MCP_JSON_LIMIT_BYTES = Math.max(
+  2 * 1024 * 1024, Math.ceil(BINARY_ARTIFACT_CHUNK_BYTES / 3) * 4 + 64 * 1024,
 );
 export const BINARY_ARTIFACT_UPLOAD_TTL_MS = envBoundedPositiveInt(
   "BINARY_ARTIFACT_UPLOAD_TTL_MS", 15 * 60_000, 2 * 60 * 60_000,
@@ -562,6 +569,7 @@ export const MAX_WRITE_BYTES = envPositiveInt("MAX_WRITE_BYTES", 5 * 1024 * 1024
 // ---------------------------------------------------------------------------
 
 export const RATE_LIMIT_PER_MIN = envPositiveInt("RATE_LIMIT_PER_MIN", 60);
+export const BINARY_ARTIFACT_UPLOAD_RATE_PER_MIN = envPositiveInt("BINARY_ARTIFACT_UPLOAD_RATE_PER_MIN", 180);
 
 // ---------------------------------------------------------------------------
 // Soft-delete / recycle bin (Phase 3)

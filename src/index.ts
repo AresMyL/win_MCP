@@ -24,6 +24,7 @@ import {
   APPROVAL_TIMEOUT_MS,
   AUTH_ENABLED,
   AUTH_MODE,
+  MCP_JSON_LIMIT_BYTES,
   DEV_MAX_BUILDS,
   DEV_MAX_TASKS,
   DEV_TASK_DATA_DIR,
@@ -116,7 +117,7 @@ import { registerPatchTool } from "./tools/patch.js";
 import { runTool } from "./tools/registry.js";
 import { registerTodoTools } from "./tools/todo.js";
 import { registerWebFetchTool } from "./tools/webFetch.js";
-import { registerBinaryArtifactTool } from "./tools/binaryArtifacts.js";
+import { transferHint, registerBinaryArtifactTool } from "./tools/binaryArtifacts.js";
 import { BinaryArtifactStore } from "./artifacts/store.js";
 import { ArtifactUploadService } from "./artifacts/uploads.js";
 import { TextTransferService } from "./textTransfers/service.js";
@@ -139,7 +140,7 @@ const BASE_TOOL_NAMES = [
   "node_development",
   "python_development",
   "manage_development_project",
-  "manage_binary_artifact",
+  "transfer_capabilities", "manage_binary_artifact",
   "manage_text_transfer",
   "list_local_workspaces",
   "run_local_workflow",
@@ -178,12 +179,12 @@ function buildServerInstructions(): string {
   const cliHint = formatLocalCliHint(loadLocalCliRegistry());
   const compactHint =
     mode === "compact"
-      ? " Specialized tools (Android/Windows/Python/Java/Node dev, workspaces, workflows, dev servers, transfers, git_workflow, web_fetch, todo) are available via discover_tools + invoke_tool."
+      ? " Specialized tools (Android/Windows/Python/Java/Node dev, workspaces, workflows, dev servers, text transfers, git_workflow, web_fetch, todo) are available via discover_tools + invoke_tool."
       : "";
   const base = hasFullDriveAccess()
     ? `${SERVER_INSTRUCTIONS} ${SOFT_APPROVAL_INSTRUCTIONS}`
     : SERVER_INSTRUCTIONS;
-  return `${base}${cliHint}${compactHint}`;
+  return `${base}${transferHint}${cliHint}${compactHint}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -438,6 +439,7 @@ const allowedRequestHosts = [
 
 const app: Express = createMcpExpressApp({
   host: HOST,
+  jsonLimit: String(MCP_JSON_LIMIT_BYTES),
   allowedHosts: allowedRequestHosts,
   allowedOrigins: allowedRequestHosts,
 });

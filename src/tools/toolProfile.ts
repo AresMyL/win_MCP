@@ -10,6 +10,8 @@ export const CORE_TOOL_NAMES = new Set<string>([
   "auth",
   "read_file",
   "write_file",
+  "transfer_capabilities",
+  "manage_binary_artifact",
   "edit_file",
   "apply_patch",
   "list_directory",
@@ -97,7 +99,9 @@ export function createProfiledRegistrar(
           const annotations = toolAnnotations(name, config.annotations);
           if (mode === "full" || CORE_TOOL_NAMES.has(name)) {
             directCount += 1;
-            return (target.registerTool as Function).call(target, name, { ...config, annotations }, callback);
+            const registered = (target.registerTool as Function).call(target, name, { ...config, annotations }, callback);
+            // Keep the legacy compact discovery and invocation path for cached clients.
+            if (mode === "full" || name !== "manage_binary_artifact") return registered;
           }
           const description = typeof config?.description === "string" ? config.description : "";
           deferred.set(name, {

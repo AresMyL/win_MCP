@@ -19,6 +19,9 @@ test("parses lowercase SHA-256 values and calculates decoded Base64 length", () 
   assert.equal(artifactId(digest), `sha256:${digest}`);
   assert.equal(decodedBase64Length(png.toString("base64"), png.length), png.length);
   assert.throws(() => decodedBase64Length("not base64!", 100), /Base64/i);
+  for (const invalid of ["AAA", "A===", "A=AA", "AA==AAAA", "AAA\n", "AA_A"]) {
+    assert.throws(() => decodedBase64Length(invalid, 100), /Invalid Base64/);
+  }
   assert.throws(() => decodedBase64Length(Buffer.alloc(32).toString("base64"), 8), /too large/i);
 });
 
