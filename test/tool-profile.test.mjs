@@ -35,12 +35,12 @@ test("both profiles annotate the inventory and restrict the read-only task endpo
       if (!fake.registered.has(name)) registrar.registerTool(name, {}, async () => ({}));
     }
     finalize();
-    assert.equal(fake.registered.size, mode === "compact" ? 21 : 47);
+    assert.equal(fake.registered.size, mode === "compact" ? 23 : 48);
     const config = name => fake.registered.get(name).config;
     for (const [name, entry] of fake.registered) {
       assert.deepEqual(entry.config.annotations, TOOL_ANNOTATIONS[name], name);
     }
-    for (const name of ["ping", "read_file", "command_task_status"]) {
+    for (const name of ["ping", "read_file", "command_task_status", "transfer_capabilities"]) {
       assert.deepEqual(config(name).annotations, localRead);
     }
     const query = z.object(config("command_task_status").inputSchema);

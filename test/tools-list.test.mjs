@@ -10,7 +10,7 @@ const projectDir = path.resolve(import.meta.dirname, "..");
 const expected = [
   "browser_control", "command_task", "command_task_status", "ping", "read_file", "write_file", "edit_file", "create_directory",
   "list_directory", "move_file", "search_files", "get_file_info", "file_archive",
-  "list_allowed_directories", "auth", "execute_command", "search_content",  "git_status", "git_diff", "git_workflow", "java_development", "compare_files", "apply_patch", "web_fetch", "manage_binary_artifact", "manage_text_transfer",
+  "list_allowed_directories", "auth", "execute_command", "search_content",  "git_status", "git_diff", "git_workflow", "java_development", "compare_files", "apply_patch", "web_fetch", "transfer_capabilities", "manage_binary_artifact", "manage_text_transfer",
   "todo_write", "todo_read", "ask_user",
   "get_development_task", "list_development_tasks", "read_development_task_logs", "cancel_development_task",
   "inspect_development_environment", "plan_environment_changes", "apply_environment_plan",
@@ -115,7 +115,7 @@ test("production MCP advertises exactly the expected tool inventory", async () =
       "ping", "read_file", "list_directory", "search_files", "get_file_info", "list_allowed_directories",
       "git_status", "git_diff", "search_content", "compare_files", "list_local_workspaces", "command_task_status",
       "todo_read", "get_development_task", "list_development_tasks", "read_development_task_logs",
-      "inspect_development_environment", "web_fetch",
+      "inspect_development_environment", "web_fetch", "transfer_capabilities",
     ].sort());
     for (const { name, annotations } of payload.result.tools) {
       for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) {

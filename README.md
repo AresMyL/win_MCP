@@ -296,7 +296,7 @@ Gemini 网页版通过 `oauth-prod/` 下的独立授权服务（`127.0.0.1:3012`
 
 ## 能力概览
 
-常规启动时有 47 个业务工具。新安装默认使用 `MCP_TOOL_PROFILE=compact`，直接提供 19 个常用工具和 `discover_tools`、`invoke_tool` 两个入口，其余 28 个专项工具按需调用。支持重启的托管启动器还会注册 `restart_service`。设置 `MCP_TOOL_PROFILE=full` 即可直接列出全部业务工具。两种模式沿用同一套校验、鉴权与审批规则，所有者专用工具仍需机主身份。
+常规启动时有 48 个业务工具。新安装默认使用 `MCP_TOOL_PROFILE=compact`，直接提供 21 项常用能力（含传输查询及上传）和 `discover_tools`、`invoke_tool` 两个入口，其余 27 个专项工具按需调用。支持重启的托管启动器还会注册 `restart_service`。设置 `MCP_TOOL_PROFILE=full` 即可直接列出全部业务工具。两种模式沿用同一套校验、鉴权与审批规则，所有者专用工具仍需机主身份。
 
 本机 CLI（如 `codex`、`claude`、`agy`）可在 `config/local-clis.json` 中自定义登记，`browser_control` 截图会额外返回 5 分钟有效期的签名 `previewUrl`。
 
@@ -316,7 +316,7 @@ Gemini 网页版通过 `oauth-prod/` 下的独立授权服务（`127.0.0.1:3012`
 | 本地工作流 | `list_local_workspaces`（列出受保护目录中的工作空间和配方）、`run_local_workflow`（异步执行已登记的受控验证配方） |
 | 本地开发服务 | `local_dev_server`（仅 owner；启动、查询日志或停止 catalog 声明的本机/LAN 开发服务；不接受任意命令，也不会自动通过 Cloudflare 公开） |
 | 工作区路由 | `workspace_context`（owner 专用：选择/恢复受信任工作区，返回确定性的 `route.recommended`：Android 走 `android_development`、固定 Node 校验走 `run_local_workflow`，并提供 `error.nextAction`） |
-| 二进制制品 | `manage_binary_artifact` |
+| 二进制制品 | `transfer_capabilities`、`manage_binary_artifact` |
 | 大文本传输 | `manage_text_transfer` |
 | Android 验证 | `staging_android_verify`（按应用 Profile 执行受控的 SSH/ADB staging 验证） |
 

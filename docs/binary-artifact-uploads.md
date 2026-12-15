@@ -36,11 +36,20 @@ BINARY_ARTIFACT_UPLOAD_TTL_MS=3600000
 - **HTTP 429** 时按 `Retry-After` 指定的秒数等待。OAuth 桥接会透传该响应头以及 `X-RateLimit-Limit`、`X-RateLimit-Remaining`。若上次请求因网络中断而结果不明，先用 `inspect` 查询 `nextChunkIndex` 再继续。
 - **`BINARY_ARTIFACT_TOO_LARGE`** 来自工具层。检查申报文件大小、分块长度、累计写入量和活跃会话数量。
 
+## 客户端如何选择上传工具
+
+排查时发现，只看 `write_file` 的说明很容易把文本的 5 MiB 上限当成媒体上限。即便请求大小合规，原先的签名表也会拒绝声明为 `video/mp4` 的常见 MP4。可分别检查初始化说明、工具清单、分块调用和提交时的文件类型校验，以定位失败环节。
+
+1. 调用只读的 `transfer_capabilities({})`。检查 `canUpload`、`hasAuthorizedDestination` 和 `limits`。这些字段仅表示本次服务端身份与配置，无法判断客户端开关，也不保证特定目标可写。没有权限时请核实连接身份。无需发送凭据。
+2. 两种模式均直接提供 `manage_binary_artifact`。缓存了旧清单的 compact 客户端仍可通过 `discover_tools` 和 `invoke_tool` 使用同一入口。重新连接可刷新初始化说明。
+3. 按 `upload_begin`、`upload_chunk`（从 0 起连续编号）、`upload_commit`、`materialize` 的顺序操作。建议提供原始字节数和小写 SHA-256，核对返回的摘要，保存到获授权的目录。文本和 URL 导入各有独立限制。
+4. 常见 MP4 的 ftyp 主品牌可声明为 `video/mp4`，M4A 品牌使用 `audio/mp4`，MP3 使用 `audio/mpeg` 或 `audio/mp3`。文件头只用于初步识别，不能验证完整码流、判断所有音视频轨道或保证可播放。遇到类型不匹配应核实源文件和声明。
+
 ## 回归验证
 
 安装依赖后，在仓库根目录运行以下命令。HTTP 用例使用独立端口和临时数据目录，分别上传 512 KiB 和 4 MiB，核对 SHA-256 和对应的请求边界，并使用小额度触发 429。1 GiB 用例只检查会话创建时的申报上限。
 
 ```powershell
 npm run build
-node --test test/artifact-config.test.mjs test/artifact-digest-signature.test.mjs test/artifact-upload-http.test.mjs oauth-prod/test/bridge-prod.test.mjs
+node --test test/media-transfer.test.mjs test/artifact-config.test.mjs test/artifact-digest-signature.test.mjs test/artifact-upload-http.test.mjs oauth-prod/test/bridge-prod.test.mjs
 ```

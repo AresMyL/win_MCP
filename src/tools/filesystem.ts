@@ -179,7 +179,7 @@ function registerWriteFile(server: McpServer): void {
     {
       description:
         "Write content to a file. Creates the file if it doesn't exist, " +
-        "overwrites if it does (original moved to .trash). Max write size 5MB.",
+        "overwrites if it does (original moved to .trash). Text only (5 MiB tool limit, JSON request limit also applies). For media use manage_binary_artifact. Check transfer_capabilities first.",
       inputSchema: {
         path: z.string().describe("Path to the file to write"),
         content: z.string().describe("Content to write to the file"),

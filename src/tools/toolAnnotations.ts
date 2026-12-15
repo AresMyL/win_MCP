@@ -49,6 +49,7 @@ export const TOOL_ANNOTATIONS = {
   node_development: openChange,
   python_development: openChange,
   manage_development_project: openChange,
+  transfer_capabilities: localRead,
   manage_binary_artifact: openChange,
   manage_text_transfer: localChange,
   list_local_workspaces: localRead,

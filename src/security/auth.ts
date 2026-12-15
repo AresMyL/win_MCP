@@ -185,7 +185,7 @@ export function authMiddleware(
       jsonrpc: "2.0",
       error: {
         code: -32002,
-        message: "Rate limit exceeded. Too many requests.",
+        message: upload ? "Upload rate limit exceeded. Wait for Retry-After seconds before retrying." : "Rate limit exceeded. Too many requests.",
       },
       id: null,
     });
