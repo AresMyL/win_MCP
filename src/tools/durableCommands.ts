@@ -171,6 +171,7 @@ export class DurableCommandManager {
     const s = this.lookup(q);
     if (!s) return null;
     if (s.status === "running") writeFileSync(join(this.root, q.taskId, "stop"), "", { mode: 0o600 });
-    return this.poll({ ...q, waitMs: 5_000 });
+    // Cover both worker pickup and the runner's own five-second termination wait.
+    return this.poll({ ...q, waitMs: MAX_POLL_WAIT_MS });
   }
 }

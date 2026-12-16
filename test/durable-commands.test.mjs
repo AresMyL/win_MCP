@@ -72,10 +72,12 @@ test("a replacement server can stop a long task and disconnect does not cancel e
   assert.equal(s.status, "running");
   const stopped = await m.stop({userId,taskId:s.taskId});
   assert.equal(stopped.status, "stopped", JSON.stringify(readState(join(root, s.taskId))));
-  const live = await m.start({...base, command:'node -e "setTimeout(()=>{},20000)"',initialWaitMs:800});
+  const live = await m.start({...base, command:'node -e "setTimeout(()=>{},45000)"',initialWaitMs:800});
   assert.ok(live.pid);
   const adopted = new DurableCommandManager(root);
-  assert.equal((await adopted.stop({userId,taskId:live.taskId})).status, "stopped");
+  const result = await adopted.stop({userId,taskId:live.taskId});
+  assert.equal(result.status, "stopped", JSON.stringify(readState(join(root, live.taskId))));
+  assert.equal(result.killed, true);
 });
 
 test("deadline, expiry, and interrupted workers remain distinct", async t => {
