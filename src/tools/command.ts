@@ -5,6 +5,7 @@ import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import {
   COMMAND_MAX_OUTPUT_BYTES,
   COMMAND_MAX_TIMEOUT_MS,
+  BG_COMMAND_TIMEOUT_MS,
   COMMAND_PREAPPROVED_EXECUTABLES,
   COMMAND_TIMEOUT_MS,
   GIT_COMMAND_POLICY,
@@ -29,9 +30,7 @@ import { authorizeToolCall } from "../security/toolAccess.js";
 import { classifyCommand } from "./commandPolicy.js";
 import {
   backgroundCommandManager,
-  DEFAULT_BG_TIMEOUT_MS,
   DEFAULT_INITIAL_WAIT_MS,
-  MAX_BG_TIMEOUT_MS,
   MAX_POLL_WAIT_MS,
 } from "./commandTasks.js";
 import { runShellCommand } from "./processRunner.js";
@@ -78,7 +77,7 @@ export async function executeCommand(
   }
   const isBackground = Boolean(args.background);
   const timeoutMs = isBackground
-    ? Math.min(args.timeout ?? DEFAULT_BG_TIMEOUT_MS, MAX_BG_TIMEOUT_MS)
+    ? (BG_COMMAND_TIMEOUT_MS ? Math.min(args.timeout ?? BG_COMMAND_TIMEOUT_MS, BG_COMMAND_TIMEOUT_MS) : args.timeout ?? 0)
     : Math.min(args.timeout ?? COMMAND_TIMEOUT_MS, COMMAND_MAX_TIMEOUT_MS);
   const commandPreapproved = risk.executable != null &&
     COMMAND_PREAPPROVED_EXECUTABLES.includes(risk.executable);
@@ -219,7 +218,7 @@ export function registerCommandTool(server: McpServer): void {
       inputSchema: {
         command: z.string().min(1).max(32_768),
         workdir: z.string().optional(),
-        timeout: z.number().int().positive().optional(),
+        timeout: z.number().int().positive().optional().describe("Milliseconds. Omit for unlimited background execution unless a panel limit applies. Polling does not extend deadlines."),
         confirmationToken: z.string().min(1).max(16_384).optional(),
         background: z.boolean().optional().describe("Run in background and return a taskId if it does not finish within initialWaitMs. Recommended for builds and CLI agents (codex, claude, agy, cargo)."),
         initialWaitMs: z.number().int().min(0).max(MAX_POLL_WAIT_MS).optional().describe("When background=true, wait up to this many ms (default 15000, max 25000) for fast completion before returning taskId."),

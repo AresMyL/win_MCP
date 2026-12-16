@@ -286,7 +286,7 @@ function buildConnectorPrompt() {
     "- **部分客户端不声明 elicitation 能力**：部分宿主在握手时不声明 `elicitation` 能力，导致服务端无法向用户发起交互式审批。此时需要审批的操作会被服务端直接拒绝，客户端常表现为「工具不可用」或调用失败——这并非断网或服务端宕机，应如实向用户说明原因。",
     `- **越界目录与敏感操作走审批**：常规文件操作严格限定在 \`${dirs}\` 内（\`todo_write\`、\`todo_read\` 不受目录限制）。访问范围外路径或执行高风险命令时会触发审批拦截。`,
     "- **审批拦截红线**：一旦返回 `DIRECTORY_APPROVAL_REQUIRED` 或 `APPROVAL_REQUIRED`，**必须立即停手**，把待确认路径、命令原文及提示内容**原样转述给用户**等待放行。**严禁**私自换路径写法、拆小参数、换等效命令或换工具重试来绕过审批。",
-    "- **长命令超时被杀**：命令执行受服务端超时阈值限制，耗时构建、全量安装、大范围扫描或长期阻塞监听进程可能中途被强杀。执行前应缩小范围、拆步执行并控制输出。",
+    "- **长命令**：耗时构建建议使用 background=true，通过 command_task_status 查询进度。后台命令默认不限时，仍遵守面板或调用方指定的时限。",
     "",
     "## 调用准则",
     "",
@@ -471,7 +471,7 @@ function renderOverview(data) {
     <div class="kv-item"><span class="kv-k">工具模式</span><span class="kv-v">${envVal("MCP_TOOL_PROFILE", "full") === "compact" ? "compact（省额度）" : "full（全量）"}</span></div>
     <div class="kv-item"><span class="kv-k">认证模式</span><span class="kv-v">${escapeHtml(envVal("AUTH_MODE", "header"))}</span></div>
     <div class="kv-item"><span class="kv-k">命令策略</span><span class="kv-v">${envVal("OWNER_COMMAND_POLICY") === "direct" ? "机主免审" : "每次审批"}</span></div>
-    <div class="kv-item"><span class="kv-k">读取上限 / 超时</span><span class="kv-v">${readMb}MB · ${timeoutS}s</span></div>
+    <div class="kv-item"><span class="kv-k">读取上限 / 前台超时</span><span class="kv-v">${readMb}MB · ${timeoutS}s</span></div>
     <div class="kv-item kv-wide">
       <span class="kv-k">授权目录${dirSummary.fullDrive ? ' <span class="pill-tag ok">全盘</span>' : ""}</span>
       <span class="kv-v kv-wrap" title="${escapeHtml(getAllowedDirsText())}">${escapeHtml(dirSummary.text)}</span>

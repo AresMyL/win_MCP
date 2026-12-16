@@ -57,6 +57,24 @@ test("panel reports the same owner state for the summary and both owner capabili
         await copyFile(template, env);
       }
       const fresh = await state();
+      const field = (data, key) => String(data.fields.find(f => f.key === key).value);
+      assert.equal(field(fresh, "BG_COMMAND_TIMEOUT_MINUTES"), "0");
+      assert.equal(field(fresh, "BG_COMMAND_RETENTION_DAYS"), "30");
+      const saveLimits = (minutes, days) => fetch(base + "/save", {
+        method: "POST", headers: { "content-type": "application/json", connection: "close" },
+        body: JSON.stringify({values:{BG_COMMAND_TIMEOUT_MINUTES:minutes,BG_COMMAND_RETENTION_DAYS:days}}),
+      });
+      assert.equal((await saveLimits("480", "45")).status, 200);
+      const saved = await state();
+      assert.equal(field(saved, "BG_COMMAND_TIMEOUT_MINUTES"), "480");
+      assert.equal(field(saved, "BG_COMMAND_RETENTION_DAYS"), "45");
+      const config = new URL("../dist/config.js", import.meta.url).href;
+      const runtime = execFileSync(process.execPath, ["--env-file=" + env, "--input-type=module", "-e",
+        `import * as c from "${config}"; console.log(JSON.stringify([c.BG_COMMAND_TIMEOUT_MS,c.BG_COMMAND_RETENTION_DAYS]))`],
+        { cwd:root, encoding:"utf8", windowsHide:true, env:{SystemRoot:process.env.SystemRoot,LOCALAPPDATA:root,AUTH_MODE:"none"} });
+      assert.deepEqual(JSON.parse(runtime), [28800000,45]);
+      assert.equal((await saveLimits("0", "0")).status, 400);
+      assert.equal((await saveLimits("0", "30")).status, 200);
       assert.equal(fresh.permissions.active, "open");
       assert.equal(fresh.toolProfile, "compact");
       assert.equal(fresh.capabilities.summary.fullDrive, true);

@@ -339,6 +339,20 @@ Gemini 网页版通过 `oauth-prod/` 下的独立授权服务（`127.0.0.1:3012`
 给新设备配对时用 `issue_code`：说一句「发个新配对码」即可，已配好的客户端不受影响。
 吊销立即生效：该客户端的密钥马上失效，无需重启。
 
+## 长时间运行的后台命令
+
+耗时命令使用 `execute_command(background=true)`。默认先等 15 秒，仍在运行就返回 `taskId`。
+关闭网页或重启 WinMCP 主服务后，使用同一身份调用 `command_task_status(action="list")` 找回任务，
+再用 `action="poll"` 和原来的 `taskId` 查询。传回上次的 `stdoutCursor` 和 `stderrCursor` 可以只取增量。
+手动停止使用 `command_task(action="stop", taskId=...)`。
+
+在面板「目录与限额」中设置后台命令时限和结果保留天数，保存后重启服务生效。
+
+- `BG_COMMAND_TIMEOUT_MINUTES=0` 默认不限时。正值限制新后台命令，调用参数 `timeout` 仍为毫秒，两者取较短时限。轮询不会续期。
+- `BG_COMMAND_RETENTION_DAYS=30` 从结束时计算。主服务启动及每小时清理过期结果，不清理运行中的命令。
+- 独立进程持有命令和计时器。服务重启时保持相同的 `APPROVAL_DATA_DIR`，即可接管仍在运行的任务。电脑重启或执行进程丢失后，心跳失效的任务会标为 `interrupted`，不会自动重放命令。程序自身的断点恢复需要另行支持。
+- 命令、工作目录和输出保存在 `APPROVAL_DATA_DIR/background-commands`，标准输出、错误输出各保留最近 512 Ki 个字符。请勿在命令或输出中包含密钥。升级前已在旧版内存中运行的命令无法迁移。
+
 ## 构建与测试命令
 
 结构化开发工具遵循 context-first 流程：

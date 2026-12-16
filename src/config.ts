@@ -56,7 +56,7 @@ function envBoundedPositiveInt(name: string, defaultValue: number, maxValue: num
 export const SERVER_NAME = "win-mcp";
 
 /** Version advertised via MCP `initialize` and /health. Mirrors package.json. */
-export const SERVER_VERSION = "1.1.1";
+export const SERVER_VERSION = "1.2.0";
 
 // ---------------------------------------------------------------------------
 // Server
@@ -96,6 +96,9 @@ export const COMMAND_TIMEOUT_MS = envBoundedPositiveInt(
 export const COMMAND_MAX_TIMEOUT_MS = envBoundedPositiveInt(
   "COMMAND_MAX_TIMEOUT_MS", 300_000, MAX_TIMEOUT_MS
 );
+export const BG_COMMAND_TIMEOUT_MS = process.env.BG_COMMAND_TIMEOUT_MINUTES === "0"
+  ? 0 : envBoundedPositiveInt("BG_COMMAND_TIMEOUT_MINUTES", 0, 525_600) * 60_000;
+export const BG_COMMAND_RETENTION_DAYS = envBoundedPositiveInt("BG_COMMAND_RETENTION_DAYS", 30, 365);
 
 /**
  * Operator-configured command pre-approval: executables listed here skip the

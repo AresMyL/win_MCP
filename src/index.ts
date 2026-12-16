@@ -78,7 +78,7 @@ import { developmentOwnerKey } from "./development/tasks/ownerKey.js";
 import { registerAskUserTool } from "./tools/askUser.js";
 import { registerClientAdminTool } from "./tools/clientAdmin.js";
 import { registerCommandTool } from "./tools/command.js";
-import { registerCommandTaskTool } from "./tools/commandTasks.js";
+import { backgroundCommandManager, registerCommandTaskTool } from "./tools/commandTasks.js";
 import { registerBrowserControlTool } from "./tools/browserControl.js";
 import { concurrencySummary } from "./tools/concurrency.js";
 import { registerContentSearchTool } from "./tools/contentSearch.js";
@@ -652,6 +652,11 @@ setTimeout(() => cleanupTrash(), 5000);
 // ---------------------------------------------------------------------------
 
 const purgeDevelopmentTasks = (): void => {
+  try {
+    backgroundCommandManager.cleanup();
+  } catch {
+    logger.warn("background_command_cleanup_failed", {});
+  }
   const result = developmentTaskCoordinator.cleanup();
   if (result.removed > 0) {
     logger.info("development_task_cleanup_completed", { ...result });

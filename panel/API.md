@@ -245,7 +245,9 @@ MCP 的 `/health` 设计如此：**不带密钥只返回存活状态，带密钥
 | `MAX_READ_BYTES` | int (1KB–1GB) | 单文件读取上限 |
 | `MAX_WRITE_BYTES` | int (1KB–1GB) | 单文件写入上限 |
 | `RATE_LIMIT_PER_MIN` | int (1–100000) | 每分钟请求上限 |
-| `COMMAND_TIMEOUT_MS` | int (1s–1h) | 命令默认超时 |
+| `COMMAND_TIMEOUT_MS` | int (1s–1h) | 前台命令默认超时 |
+| `BG_COMMAND_TIMEOUT_MINUTES` | int (0–525600) | 新后台命令的运行时限，默认 0 表示不限时 |
+| `BG_COMMAND_RETENTION_DAYS` | int (1–365) | 后台命令结束后保留记录和输出的天数，默认 30 |
 
 ### 隧道与对外
 

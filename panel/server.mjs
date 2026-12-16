@@ -309,12 +309,24 @@ const SCHEMA = {
     help: "同一个 token 每分钟允许的请求数。连续排查时 60 容易被打满。",
   },
   COMMAND_TIMEOUT_MS: {
-    label: "命令默认超时（毫秒）",
+    label: "前台命令默认超时（毫秒）",
     kind: "int",
     min: 1000,
     max: 3600000,
     group: "目录与限额",
-    help: "单条命令的默认超时。",
+    help: "仅适用于前台命令。",
+  },
+  BG_COMMAND_TIMEOUT_MINUTES: {
+    label: "后台命令时限（分钟）",
+    kind: "int", min: 0, max: 525600, defaultValue: "0",
+    group: "目录与限额",
+    help: "0 表示不限时。仅影响新任务，调用方可指定更短的时限。",
+  },
+  BG_COMMAND_RETENTION_DAYS: {
+    label: "后台命令记录保留（天）",
+    kind: "int", min: 1, max: 365, defaultValue: "30",
+    group: "目录与限额",
+    help: "从命令结束起计算，任务记录和输出一同清理。运行中的任务不受影响。",
   },
   PUBLIC_HOST: {
     label: "公网域名",
@@ -1150,7 +1162,8 @@ function buildCapabilities(env, hasOwnerGrant) {
       allowlist.length && trusted.size
         ? `其中 ${allowlist.length} 条常用命令已放行，不需要每次确认`
         : null,
-      `单条命令最长运行 ${cmdTimeout}`,
+      `前台命令默认超时 ${cmdTimeout}`,
+      Number(env.BG_COMMAND_TIMEOUT_MINUTES) > 0 ? `后台命令最长运行 ${Number(env.BG_COMMAND_TIMEOUT_MINUTES)} 分钟` : "后台命令默认不限时",
     ].filter(Boolean),
     blocked: null,
   });
@@ -1496,7 +1509,7 @@ async function handleApi(req, res, pathname) {
       MCP_AUTH_TOKEN: null,
     };
     const fields = Object.entries(SCHEMA).map(([key, entry]) => {
-      const raw = values[key] ?? "";
+      const raw = values[key] ?? entry.defaultValue ?? "";
       const isSecret = SECRET_KEYS.has(key);
       return {
         key,
