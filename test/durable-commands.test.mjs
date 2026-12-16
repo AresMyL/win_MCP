@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DurableCommandManager } from "../dist/tools/durableCommands.js";
@@ -17,15 +17,27 @@ const base = { userId, workdir: tmpdir(), initialWaitMs: 0, timeoutMs: 0 };
 
 test("an independent worker survives its launching process and retains incremental output", async t => {
   const root = fixture(t);
-  const command = "node -e \"console.log('first');setTimeout(()=>{console.log('second');console.error('done')},1800)\"";
+  // Only the replacement manager can release the command after observing its first output.
+  writeFileSync(join(root, "job.cjs"), `
+    console.log('first');
+    const deadline = setTimeout(() => process.exit(1), 60000);
+    const timer = setInterval(() => {
+      if (!require('node:fs').existsSync('resume')) return;
+      clearInterval(timer);
+      clearTimeout(deadline);
+      console.log('second');
+      console.error('done');
+    }, 100);
+  `);
+  const command = "node job.cjs";
   const launch = `
     import { DurableCommandManager } from "./dist/tools/durableCommands.js";
     const m = new DurableCommandManager(${JSON.stringify(root)});
-    const snap = await m.start(${JSON.stringify({...base,command,initialWaitMs:650})});
+    const snap = await m.start(${JSON.stringify({...base,command,workdir:root})});
     console.log(JSON.stringify(snap));
   `;
   const s = JSON.parse(execFileSync(process.execPath, ["--input-type=module","-e",launch], {
-    encoding:"utf8", timeout:10000, windowsHide:true,
+    encoding:"utf8", timeout:25000, windowsHide:true,
   }));
   assert.equal(s.status, "running");
   const m = new DurableCommandManager(root);
@@ -33,9 +45,17 @@ test("an independent worker survives its launching process and retains increment
   assert.equal(m.list(userId)[0].taskId, s.taskId);
   assert.equal(await m.poll({...key,userId:"other"}), null);
   assert.equal(await m.stop({...key,userId:"other"}), null);
-  const result = await m.poll({...key,stdoutCursor:s.stdoutCursor,waitMs:8000});
+  const until = performance.now() + 25000;
+  let first = s;
+  while (!first.stdout && first.status === "running" && performance.now() < until) {
+    first = await m.poll({...key,waitMs:250});
+  }
+  assert.equal(first.status, "running");
+  assert.equal(first.stdout, "first\n");
+  writeFileSync(join(root, "resume"), "");
+  const result = await m.poll({...key,stdoutCursor:first.stdoutCursor,waitMs:25000});
   assert.equal(result.status, "completed");
-  assert.equal(s.stdout + result.stdout, "first\nsecond\n");
+  assert.equal(result.stdout, "second\n");
   assert.equal(result.stderr, "done\n");
   const recovered = await new DurableCommandManager(root).poll(key);
   assert.equal(recovered.stdout, "first\nsecond\n");
