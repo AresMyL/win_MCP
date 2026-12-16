@@ -69,7 +69,9 @@
 #gem-pin-form{width:min(620px,100%);padding-bottom:14px}
 #gem-pin-form .pin-box-desc{font-size:13px}
 #browser-bridge-body .profiles{margin-top:24px;background:var(--panel);border:1px solid var(--line);padding:0 18px}
-.profile-line{min-height:64px;gap:14px;overflow-wrap:anywhere}
+.profile-line{min-height:64px;gap:14px;overflow-wrap:anywhere;flex-wrap:wrap;padding:10px 0}
+#browser-bridge-body .bb-summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+#browser-bridge-body .bb-summary button{margin-left:auto}
 .profile-line+.profile-line{border-top:1px solid var(--line)}
 .profile-line strong{font-weight:500}
 .profile-line .state{margin-left:auto;white-space:nowrap}
@@ -206,6 +208,10 @@
 }
 .upstream-check{display:flex;align-items:center;gap:16px 32px;flex-wrap:wrap;padding:0 0 20px;border-bottom:1px solid var(--line);margin-bottom:20px}
 .upstream-check h2{font-size:18px;font-weight:600;margin:0 0 3px}
+#update-channel{font:inherit;font-size:14px;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 10px;max-width:100%}
+#update-channel option{color:CanvasText;background:Canvas}
+#upgrade-commits{overflow-wrap:anywhere;max-height:40vh;overflow:auto}
+.upstream-check{flex-wrap:wrap}
 .upstream-check a{color:var(--blue);font-size:13px;text-decoration:none}
 .upstream-check a:hover{text-decoration:underline}
 .upstream-check a .glyph{width:15px;height:15px}

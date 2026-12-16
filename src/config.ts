@@ -9,6 +9,12 @@
 import path from "node:path";
 import os from "node:os";
 
+const rawAccessMode = process.env.WINMCP_ACCESS_MODE?.trim() || "legacy";
+if (!["legacy", "readonly", "standard", "trusted", "open"].includes(rawAccessMode)) {
+  throw new Error("Invalid WINMCP_ACCESS_MODE");
+}
+export const WINMCP_ACCESS_MODE = rawAccessMode;
+
 function envEnum<const T extends readonly string[]>(
   name: string,
   allowed: T,
@@ -56,7 +62,7 @@ function envBoundedPositiveInt(name: string, defaultValue: number, maxValue: num
 export const SERVER_NAME = "win-mcp";
 
 /** Version advertised via MCP `initialize` and /health. Mirrors package.json. */
-export const SERVER_VERSION = "1.2.0";
+export const SERVER_VERSION = "1.3.0";
 
 // ---------------------------------------------------------------------------
 // Server
